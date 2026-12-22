@@ -1,0 +1,39 @@
+# Compila el sitio y lo publica en GitHub Pages con cada cambio en main.
+name: Publicar en GitHub Pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # El correo sale de la variable VITE_CORREO del repositorio; si no está, queda el de ejemplo.
+      - name: Compilar
+        env:
+          CORREO: ${{ vars.VITE_CORREO }}
+        run: |
+          if [ -n "$CORREO" ]; then export VITE_CORREO="$CORREO"; else echo "::warning::Falta la variable VITE_CORREO: el formulario usa el correo de ejemplo"; fi
+          npm run build
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+      - id: pages
+        uses: actions/deploy-pages@v5

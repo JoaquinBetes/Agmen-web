@@ -10,6 +10,15 @@ npm run build    # genera dist/
 
 El nombre de la empresa se cambia en `.env`. El correo real va en un archivo `.env.local` (no se sube al repositorio) con la línea `VITE_CORREO=tu@correo`; si falta, la página muestra el de ejemplo.
 
+## Publicación
+
+Cada cambio en `main` se publica solo en GitHub Pages (`.github/workflows/pages.yml`).
+
+1. En *Settings > Pages*, elegí *GitHub Actions* como origen.
+2. En *Settings > Secrets and variables > Actions > Variables*, creá `VITE_CORREO` con el correo de contacto.
+
+La dirección pública está en `.env` (`VITE_URL`).
+
 ## La idea
 
 Toda la página está dibujada por **una sola multitud de puntos**. Son siempre los mismos: en cada sección toman otro orden, y entre un orden y otro vuelven a ser ruido. Un único **punto rojo** va adelante y la multitud lo sigue: es quien decide.
