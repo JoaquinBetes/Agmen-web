@@ -78,9 +78,14 @@ export function gallery(N, rnd) {
   const f = make(N), J = 8, rho = (j) => [1.2, 0.74, 0.33, 0.18, 0.11, 0.07, 0.045, 0.03][j] ?? 0, acc = [];
   let s = 0; for (let n = 1; n <= J; n++) { s += n * (rho(n - 1) - rho(n)); acc.push(s); }
   const seq = new Float64Array(600).map((_, i) => i * 7919.37); let c, id; // cada tramo reparte parejo por su cuenta
+  const far = Math.round(N * 0.046); // la fila que va adelante, repartida entre toda la multitud
   for (let i = 0; i < N; i++) {
+    if (Math.floor(((i + 1) * far) / N) > Math.floor((i * far) / N)) {
+      const a = rnd() * TAU, q = 1.3 * rnd() ** 1.7;
+      put(f, i, Math.cos(a) * q, Math.sin(a) * q * 1.15, rnd(), 0, 0, 0, 0, 1); continue;
+    }
     const u = rnd() * s; let n = 0; while (acc[n] < u) n++; n++;
-    const zk = Math.floor(rnd() * n) * L, which = rnd(), wx = 5.8, wy = n < 3 ? 2.75 : 3.2, j1 = () => (rnd() - 0.5) * 0.06;
+    const zk = Math.floor(rnd() * n) * L, which = rnd(), wx = 6.8, wy = n < 3 ? 2.75 : 3.2, j1 = () => (rnd() - 0.5) * 0.06;
     id = n * 9 + Math.round(zk / L) + (which < 0.76 ? 0 : which < 0.86 ? 100 : 200); c = seq[id];
     if (which < 0.76) {
       let x, y, t; do { c++; x = (fr(c * G1) - 0.5) * wx + j1(); y = -1 + fr(c * G2) * wy + j1(); t = wallTone(x, y); } while (t < 0 || fr(c * G3) > t ** 1.5 * 1.15);

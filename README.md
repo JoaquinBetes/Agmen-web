@@ -37,8 +37,11 @@ Toda la página está dibujada por **una sola multitud de puntos**. Son siempre 
 - `src/gl/forms.js`: las figuras. Cada función dice dónde va cada punto.
 - `src/gl/crowd.js`: el motor (posición, luz, puntillismo, transiciones).
 - `src/main.js`: relación entre scroll y figura, punto rojo, demo, notas y formulario.
-- `src/style.css`: todo el diseño.
+- `src/rumbo.js`: el punto rojo, hecho de granos.
+- `src/style.css`: todo el diseño. El rojo es `--red`.
 - `lab.html`: banco de pruebas de una figura (`/lab.html?s=3`; `s=2.5` muestra una transición).
+
+Para que las transiciones vayan más lentas o más rápidas, cambiá `PACE` en `src/main.js` (más bajo, más lento).
 
 Cantidad de puntos: 360.000 en computadora y 150.000 en teléfono (`N` en `main.js`). Si el equipo no llega, baja la definición y después la cantidad.
 

@@ -11,7 +11,7 @@ const KIND = [0, 1, 2, 1, 1, 1, 3, 4, 1, 5];
 const place = /* glsl */ `
   attribute vec4 pA, pB, nA, nB, rnd;
   uniform int kA, kB; uniform float uM, uT, uDpr, uWalk, uF, uN, uLit; uniform vec2 uRes, uVp;
-  uniform vec4 cA, cB, uMask, uQuiet[4]; uniform mat3 rA, rB; uniform vec3 uBand[4];
+  uniform vec3 uDot; uniform vec4 cA, cB, uMask, uQuiet[4]; uniform mat3 rA, rB; uniform vec3 uBand[4];
   varying vec3 vC; varying vec2 vR; varying float vS;
   struct Q { vec2 p; float z, t, s, k; };
   float h1(float n){ return fract(sin(n * 91.345) * 47453.5453); }
@@ -22,7 +22,10 @@ const place = /* glsl */ `
   }
   Q at(int kind, vec4 p, vec4 n, vec4 c, mat3 r){
     Q q; q.k = 0.; q.t = n.w; q.s = 1.; q.z = 0.;
-    if (kind == 0) {
+    if (kind == 0 && p.w < .5) { // los que ya van adelante: caminan hacia el final y ahí se juntan
+      float z = 3. + mod(p.z * 60. - uWalk * 1.5 + uT * .3, 60.); q.p = uVp + vec2(p.x, -p.y) * uF / z * (1. + z / 14.); q.z = -.2;
+      q.t = min(1., 3.6e-6 * uF * uF / uN) * smoothstep(4., 26., z) * smoothstep(63., 55., z); q.s = 1.4 * sqrt(uN);
+    } else if (kind == 0) {
       float z = mod(p.z - uWalk * ${L.toFixed(3)}, p.w * ${L.toFixed(3)}), far = p.w * ${L.toFixed(3)};
       q.p = uVp + vec2(p.x, -p.y) * uF / max(z, .02);
       q.z = z < .12 ? 2. : ${ZA.toFixed(6)} + (${ZB.toFixed(6)}) / (z * .985);
@@ -66,6 +69,8 @@ const vert = place + /* glsl */ `
     // el resto de la multitud: unos pocos que nunca encuentran lugar
     vec2 w = vec2(fract(rnd.x * 7.13 + uT * .0011 * (h1(rnd.x) - .3)), fract(rnd.z * 5.7 + rnd.x * 3. - uT * .0009)) * uRes;
     p = mix(p, w, amb); z = mix(z, -.9, amb); t = mix(t, .5, amb);
+    // la multitud le abre lugar al que decide: nadie desaparece, se corren
+    vec2 dv = p - uDot.xy; float dl = max(length(dv), .01), room = uDot.z * (.84 + .75 * pow(h1(rnd.x + 9.), 2.)); p = uDot.xy + dv / dl * sqrt(dl * dl + room * room);
     // el ruido se aparta de las palabras
     for (int i = 0; i < 4; i++) { vec2 q = max(max(uQuiet[i].xy - p, p - uQuiet[i].zw), 0.); t *= 1. - amb * (1. - smoothstep(4., 44., length(q))); } k *= 1. - amb; s = mix(s, 1.35 / sqrt(uN), amb);
     float pale = 0.; for (int i = 0; i < 4; i++) if (p.y >= uBand[i].x && p.y < uBand[i].y) pale = uBand[i].z;
@@ -101,14 +106,15 @@ function walls() {
   const s = new THREE.Shape([[-14, -1], [14, -1], [14, 12], [-14, 12]].map(([x, y]) => new THREE.Vector2(x, y)));
   const h = new THREE.Path(); h.moveTo(-R, -1); h.lineTo(R, -1); h.lineTo(R, YS); h.absarc(0, YS, R, 0, Math.PI, false); h.lineTo(-R, -1); s.holes.push(h);
   const g = new THREE.ShapeGeometry(s, 24), P = [], I = [];
-  const add = (v, idx) => { const o = P.length / 4; P.push(...v); I.push(...idx.map((i) => i + o)); };
+  const add = (v, idx) => { const o = P.length / 5; P.push(...v); I.push(...idx.map((i) => i + o)); };
   const pp = g.attributes.position.array, arc = [[-R, -1], ...Array.from({ length: 25 }, (_, i) => { const a = Math.PI * (1 - i / 24); return [Math.cos(a) * R, YS + Math.sin(a) * R]; }), [R, -1]];
+  add([-14, -1, T, BAYS - 1, 0, 14, -1, T, BAYS - 1, 0, 14, 12, T, BAYS - 1, 0, -14, 12, T, BAYS - 1, 0], [0, 1, 2, 0, 2, 3]); // el último vano nunca queda abierto
   for (let b = BAYS - 1; b >= 0; b--) {
-    const v = []; for (let i = 0; i < pp.length; i += 3) v.push(pp[i], pp[i + 1], 0, b); add(v, [...g.index.array]);
-    const q = [], ix = []; arc.forEach(([x, y], i) => { q.push(x * 1.004, y > 0 ? y + .003 : y, 0, b, x * 1.004, y > 0 ? y + .003 : y, T, b); if (i) { const k = i * 2; ix.push(k - 2, k - 1, k, k, k - 1, k + 1); } }); add(q, ix);
-    add([-14, -1, 0, b, 14, -1, 0, b, 14, -1, L, b, -14, -1, L, b], [0, 1, 2, 0, 2, 3]);
+    const v = []; for (let i = 0; i < pp.length; i += 3) v.push(pp[i], pp[i + 1], 0, b, 0); add(v, [...g.index.array]);
+    const q = [], ix = []; arc.forEach(([x, y], i) => { q.push(x * 1.004, y > 0 ? y + .003 : y, 0, b, 1, x * 1.004, y > 0 ? y + .003 : y, T, b, 1); if (i) { const k = i * 2; ix.push(k - 2, k - 1, k, k, k - 1, k + 1); } }); add(q, ix);
+    add([-14, -1, 0, b, 0, 14, -1, 0, b, 0, 14, -1, L, b, 0, -14, -1, L, b, 0], [0, 1, 2, 0, 2, 3]);
   }
-  const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 4)); o.setIndex(I); return o;
+  const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 5)); o.setIndex(I); return o;
 }
 
 export async function createCrowd(canvas, { N, reduced, name, font }) {
@@ -121,7 +127,7 @@ export async function createCrowd(canvas, { N, reduced, name, font }) {
     kA: { value: 0 }, kB: { value: 0 }, uM: { value: 0 }, uT: { value: 0 }, uDpr: { value: 1 }, uWalk: { value: 0 }, uF: { value: 1 }, uN: { value: N / 1e5 }, uLit: { value: 0.12 },
     uRes: { value: new THREE.Vector2() }, uVp: { value: new THREE.Vector2() }, cA: { value: new THREE.Vector4() }, cB: { value: new THREE.Vector4() }, uMask: { value: new THREE.Vector4(-1e4, -1e4, -1e4, -1e4) },
     rA: { value: new THREE.Matrix3() }, rB: { value: new THREE.Matrix3() }, uBand: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) },
-    uQuiet: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(-1e4, -1e4, -1e4, -1e4)) }, uFlat: { value: 0 }, uC0: { value: HEX(0x070707) }, uC1: { value: HEX(0x6b1526) },
+    uQuiet: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(-1e4, -1e4, -1e4, -1e4)) }, uDot: { value: new THREE.Vector3(-1e4, -1e4, 0) }, uFlat: { value: 0 }, uC0: { value: HEX(0x560f1e) }, uC1: { value: HEX(0x6b1526) }, uC2: { value: HEX(0x84303f) },
   };
   const geo = new THREE.BufferGeometry(); geo.setAttribute('rnd', new THREE.BufferAttribute(data, 4)); geo.setDrawRange(0, N);
   const forms = []; // cada figura se calcula una vez, en un hueco libre
@@ -133,15 +139,15 @@ export async function createCrowd(canvas, { N, reduced, name, font }) {
   const dmat = new THREE.ShaderMaterial({ uniforms: U, vertexShader: depthVert, fragmentShader: 'void main(){ vec2 c = gl_PointCoord - .5; if (dot(c, c) > .25) discard; gl_FragColor = vec4(0.); }', colorWrite: false });
   const wmat = new THREE.ShaderMaterial({
     uniforms: U, side: THREE.DoubleSide,
-    vertexShader: `uniform float uWalk, uF, uFlat; uniform vec2 uRes, uVp; uniform vec3 uC0, uC1; varying vec3 vC;
+    vertexShader: `uniform float uWalk, uF, uFlat; uniform vec2 uRes, uVp; uniform vec3 uC0, uC1, uC2; varying vec3 vC;
       void main(){ vec4 p = vec4(position.xyz, 1.); float b = bay, w = floor(uWalk), z = p.z + (b - fract(uWalk)) * ${L.toFixed(3)};
-        vC = mix(mod(b + w, 2.) < .5 ? uC0 : uC1, uC1, uFlat);
-        gl_Position = vec4((2. * uVp.x / uRes.x - 1.) * z + 2. * p.x * uF / uRes.x, (1. - 2. * uVp.y / uRes.y) * z + 2. * p.y * uF / uRes.y, ${ZA.toFixed(6)} * z + (${ZB.toFixed(6)}), z); }`.replace('uniform float uWalk', 'attribute float bay; uniform float uWalk'),
+        vC = mix(mix(mix(uC1, uC0, part), uC2, smoothstep(3., 24., z)), uC1, uFlat); // un solo color: el canto va más hondo y la distancia lo aclara
+        gl_Position = vec4((2. * uVp.x / uRes.x - 1.) * z + 2. * p.x * uF / uRes.x, (1. - 2. * uVp.y / uRes.y) * z + 2. * p.y * uF / uRes.y, ${ZA.toFixed(6)} * z + (${ZB.toFixed(6)}), z); }`.replace('uniform float uWalk', 'attribute float bay, part; uniform float uWalk'),
     fragmentShader: 'varying vec3 vC; void main(){ gl_FragColor = vec4(vC, 1.); }',
   });
-  const wg = walls(), wp = wg.attributes.position.array, xyz = new Float32Array((wp.length / 4) * 3), bay = new Float32Array(wp.length / 4);
-  for (let i = 0; i < bay.length; i++) { xyz.set(wp.subarray(i * 4, i * 4 + 3), i * 3); bay[i] = wp[i * 4 + 3]; }
-  wg.setAttribute('position', new THREE.BufferAttribute(xyz, 3)); wg.setAttribute('bay', new THREE.BufferAttribute(bay, 1));
+  const wg = walls(), wp = wg.attributes.position.array, n5 = wp.length / 5, xyz = new Float32Array(n5 * 3), bay = new Float32Array(n5), part = new Float32Array(n5);
+  for (let i = 0; i < bay.length; i++) { xyz.set(wp.subarray(i * 5, i * 5 + 3), i * 3); bay[i] = wp[i * 5 + 3]; part[i] = wp[i * 5 + 4]; }
+  wg.setAttribute('position', new THREE.BufferAttribute(xyz, 3)); wg.setAttribute('bay', new THREE.BufferAttribute(bay, 1)); wg.setAttribute('part', new THREE.BufferAttribute(part, 1));
   const scene = new THREE.Scene(), cam = new THREE.Camera();
   const wall = new THREE.Mesh(wg, wmat), depth = new THREE.Points(geo, dmat), dots = new THREE.Points(geo, pmat);
   [wall, depth, dots].forEach((o, i) => { o.frustumCulled = false; o.renderOrder = i; scene.add(o); });
@@ -170,7 +176,8 @@ export async function createCrowd(canvas, { N, reduced, name, font }) {
     },
     /** menos puntos si el equipo no llega: la forma se mantiene, el grano se abre */
     thin(k) { geo.setDrawRange(0, Math.floor(N * k)); U.uN.value = (N * k) / 1e5; },
-    render({ s, t, walk, flat, anchors, bands, mask, lit = 0.12, vp, f, mx, my, quiet = [], wake = 1 }) {
+    render({ s, t, walk, flat, anchors, bands, mask, lit = 0.12, vp, f, mx, my, quiet = [], wake = 1, dot = [-1e4, -1e4, 0] }) {
+      U.uDot.value.set(...dot);
       for (let i = 0; i < 4; i++) U.uQuiet.value[i].set(...(quiet[i] ?? [-1e4, -1e4, -1e4, -1e4]));
       let a = Math.min(Math.floor(s), 9), b = Math.min(a + 1, 9), m = s - a;
       if (wake < 1) { a = 7; b = 0; m = wake; flat = Math.max(flat, 1 - wake); } U.uLit.value = lit;

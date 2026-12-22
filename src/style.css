@@ -6,8 +6,8 @@
 @font-face{font-family:'Alegreya Sans';font-weight:700;src:url(/assets/alegreya-sans-latin-700-normal.woff2) format('woff2');font-display:swap}
 
 :root{
-  --bordo:#6b1526; --red:#ff2d44; --pink:#f7d4f5; --paper:#fffff9; --black:#070707;
-  --on-bordo:#f3dadd;
+  --bordo:#6b1526; --red:#d1242c; --pink:#f7d4f5; --paper:#fffff9; --black:#070707;
+  --on-bordo:#f3dadd; --hondo:#560f1e; --focus:var(--black);
   --display:'Libre Caslon Display','Big Caslon',Baskerville,Georgia,serif;
   --serif:'Libre Caslon Text',Baskerville,Georgia,serif;
   --text:'Alegreya Sans','Gill Sans','Helvetica Neue',Arial,sans-serif;
@@ -18,7 +18,7 @@
 html{scroll-padding-top:calc(var(--bar) + 24px);-webkit-text-size-adjust:100%;scrollbar-color:var(--bordo) var(--paper)}
 @media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
 body{margin:0;background:var(--black);color:var(--black);font:400 19px/1.5 var(--text);-webkit-font-smoothing:antialiased;overflow-x:clip}
-::selection{background:var(--red);color:#1c0308}
+::selection{background:var(--red);color:var(--paper)}
 h1,h2,h3,p,ul,ol,figure,fieldset,blockquote{margin:0;padding:0;border:0}
 ul,ol{list-style:none}
 h1,h2,h3{font-family:var(--display);font-weight:400;text-wrap:balance;letter-spacing:-.018em;line-height:1.02}
@@ -26,7 +26,8 @@ h2{font-size:clamp(2.6rem,5vw,4.7rem)}
 p{text-wrap:pretty}
 i{font-family:var(--serif);font-style:italic}
 a{color:inherit;text-decoration-thickness:1px;text-underline-offset:.2em}
-:focus-visible{outline:2px solid var(--red);outline-offset:4px;border-radius:2px}
+.hero,.services,.contact,.end,.menu{--focus:var(--paper)}
+:focus-visible{outline:2px solid var(--focus);outline-offset:4px;border-radius:2px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .skip{position:fixed;left:12px;top:-60px;z-index:60;background:var(--black);color:var(--paper);padding:10px 16px}
 .skip:focus{top:12px}
@@ -34,7 +35,7 @@ a{color:inherit;text-decoration-thickness:1px;text-underline-offset:.2em}
 /* La multitud vive en un solo lienzo, entre el fondo de cada sección y su texto */
 #multitud{position:fixed;inset:var(--bar) 0 0;width:100%;height:calc(100vh - var(--bar));z-index:1;pointer-events:none;opacity:0;transition:opacity 500ms ease}
 .on-gl #multitud{opacity:1}
-.rumbo{position:fixed;left:0;top:0;z-index:3;width:16px;height:16px;margin:-8px 0 0 -8px;background:var(--red);border-radius:52% 48% 46% 54%/50% 55% 45% 50%;pointer-events:none;opacity:0;transition:opacity 500ms ease 500ms;will-change:transform}
+.rumbo{position:fixed;left:0;top:0;z-index:3;width:320px;height:320px;margin:-160px 0 0 -160px;pointer-events:none;opacity:0;transition:opacity 500ms ease 500ms;will-change:transform}
 .on-gl .rumbo{opacity:1}
 .hero-top,.hero-in,.dict>*,.plate,.demo-in,.head,.nest,.notes>*,.contact>*:not(.spot),.foot{position:relative;z-index:2}
 .hero,.services,.process,.contact,.end{position:relative}
@@ -47,17 +48,17 @@ html:not(.on-gl) .node{background:var(--red);border-radius:50%}
 .btn{display:inline-flex;align-items:center;justify-content:center;min-height:50px;padding:0 26px 1px;border:1px solid transparent;border-radius:99px;font:700 18px/1 var(--text);text-decoration:none;white-space:nowrap;cursor:pointer;transition:transform 140ms var(--ease-out),background-color 180ms ease,color 180ms ease,border-color 180ms ease}
 .btn:active{transform:scale(.97)}
 .btn-sm{min-height:44px;padding:0 20px 1px;font-size:17px}
-.btn-red{background:var(--red);color:#1c0308}
-.btn-line{border-color:rgb(255 255 249/.6);color:var(--paper);background:rgb(7 7 7/.3)}
+.btn-red{background:var(--red);color:var(--paper)}
+.btn-line{border-color:rgb(255 255 249/.6);color:var(--paper);background:rgb(86 15 30/.6)}
 .btn-ink{border-color:var(--black);background:none;color:var(--black)}
 @media (hover:hover) and (pointer:fine){
-  .btn-red:hover{background:var(--paper)}
+  .btn-red:hover{background:var(--paper);color:var(--black)}
   .btn-line:hover{background:var(--paper);color:var(--black);border-color:var(--paper)}
   .bar .btn-red:hover,.demo .btn-red:hover,.btn-ink:hover{background:var(--black);color:var(--paper)}
 }
 .cta{display:flex;flex-wrap:wrap;gap:12px}
 .ref{font:400 .72em/1 var(--serif);vertical-align:.5em;margin-left:.12em;padding:.35em .3em;color:inherit;text-decoration-color:var(--red);text-decoration-thickness:1.5px}
-@media (hover:hover) and (pointer:fine){.ref:hover{background:var(--red);color:#1c0308;text-decoration:none}}
+@media (hover:hover) and (pointer:fine){.ref:hover{background:var(--red);color:var(--paper);text-decoration:none}}
 .more{display:inline-block;font-weight:700;padding:10px 0;text-decoration:underline;text-decoration-color:var(--red);text-decoration-thickness:2px;text-underline-offset:.24em;transition:text-underline-offset 180ms var(--ease-out)}
 @media (hover:hover) and (pointer:fine){.more:hover{text-underline-offset:.4em}}
 
@@ -123,7 +124,7 @@ h1 .ln>span{display:block}
 .intro{padding:24vh 0 6vh}
 .intro h2{max-width:10ch}
 .intro p{margin-top:22px;font-size:1.24rem}
-.dict article{min-height:92vh;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding:60px 0}
+.dict article{min-height:116vh;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding:60px 0}
 .dict h3{font-size:clamp(3.1rem,6.4vw,6rem);line-height:1;letter-spacing:-.024em;white-space:nowrap}
 .def{font:400 clamp(1.25rem,1.75vw,1.6rem)/1.4 var(--serif);max-width:26em;margin-top:20px}
 .def i{margin-right:.2em;opacity:.86}

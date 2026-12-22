@@ -1,3 +1,4 @@
+import { createRumbo } from './rumbo.js';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -16,9 +17,11 @@ const arts = $$('.dict article'), plates = $$('.plate span'), demo = $('.demo'),
 const shared = $('#spot'), rostro = $('#spot-rostro'), word = $('#word'), marchEl = $('#march');
 const narrow = matchMedia('(max-width: 900px)'), upright = matchMedia('(max-width: 640px), (max-aspect-ratio: 4/5)');
 const triggers = () => [narrow.matches ? arts[0] : $('.intro'), ...arts.slice(1), marchEl, $('.process'), notes, $('.end')];
+const paint = createRumbo(rumbo, () => getComputedStyle(root).getPropertyValue('--red'));
 let crowd = null, trig = triggers(), BAR = 64, W = 0, H = 0;
-let s = 0, walk = 0, time = 0, wake = 0, last = 0, mx = 0, my = 0, px = 0, py = 0;
-let dot = null, off = [0, 0], where = '', picked = null, hidden = false, still = '';
+const PACE = 3.2; // más bajo, más lento
+let s = 0, pull = 0, walk = 0, time = 0, wake = 0, last = 0, mx = 0, my = 0, px = 0, py = 0;
+let girth = 10, dot = null, off = [0, 0], where = '', picked = null, hidden = false, still = '';
 const rect = (e) => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.top - BAR, w: r.width, h: r.height, b: r.bottom - BAR }; };
 const heroP = () => { const r = hero.getBoundingClientRect(); return clamp(-r.top / Math.max(1, r.height - innerHeight)); };
 
@@ -31,7 +34,7 @@ function texts(p) { // el texto de entrada se va, el segundo llega; en el medio 
 }
 function target() {
   let v = 0; const h = innerHeight;
-  trig.forEach((e, i) => { const y = e.getBoundingClientRect().top, a = i === 8 ? 1 : 0.94, b = i === 8 ? 0.62 : i === 7 ? 0.5 : 0.42; v += smooth(clamp((a * h - y) / ((a - b) * h))); });
+  trig.forEach((e, i) => { const y = e.getBoundingClientRect().top, a = 1, b = i === 8 ? 0.6 : i === 7 ? 0.4 : 0.28; v += smooth(clamp((a * h - y) / ((a - b) * h))); });
   return v;
 }
 function frame(now) {
@@ -40,17 +43,19 @@ function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000 || 0.016); last = now;
   const p = heroP(), [out, ina] = texts(p);
   const goal = target();
-  s = reduced ? Math.round(goal) : Math.abs(goal - s) < 0.0005 ? goal : lerp(s, goal, 1 - Math.exp(-dt * 7));
-  const cur = clamp(Math.round(goal), 1, 5) - 1;
+  // la multitud tiene peso: arranca despacio, se acomoda despacio y puede cambiar de idea a mitad de camino
+  if (reduced) s = Math.round(goal);
+  else { pull += (PACE * PACE * (goal - s) - 2 * PACE * pull) * dt; s = clamp(s + pull * dt, 0, 9); if (Math.abs(goal - s) < 0.0005 && Math.abs(pull) < 0.001) { s = goal; pull = 0; } }
+  const cur = clamp(Math.round(s), 1, 5) - 1;
   if (plates[cur] && !plates[cur].hasAttribute('data-on')) plates.forEach((e, k) => e.toggleAttribute('data-on', k === cur));
   if (!crowd) return;
   if (reduced) { const k = `${scrollY}|${W}|${H}|${crowd.forms.filter(Boolean).length}|${fork.classList.contains('on')}${run.dataset.pick}|${document.body.scrollHeight}`; if (k === still) return; still = k; } // quieto: sólo se redibuja si algo cambió
   if (!reduced) { time += dt; mx = lerp(mx, px, 1 - Math.exp(-dt * 3)); my = lerp(my, py, 1 - Math.exp(-dt * 3)); wake = Math.min(1, wake + dt / 2.1); } else wake = 1;
   // la galería avanza sola, y más rápido con el scroll; nunca llega
-  const way = reduced ? 0.08 : 0.08 + time * 0.022 + smooth(p) * 5; walk = reduced ? way : walk ? lerp(walk, way, 1 - Math.exp(-dt * 6)) : way;
+  const way = reduced ? 0.08 : 0.08 + time * 0.022 + smooth(p) * 5; walk = reduced ? way : walk ? lerp(walk, way, 1 - Math.exp(-dt * 3.4)) : way;
   const up = upright.matches, pan = smooth(ramp(0.2, 0.55, p));
-  const vp = up ? [W * 0.5 + mx * W * 0.03, H * lerp(0.77, 0.74, pan)] : [W * lerp(0.725, 0.275, pan) + mx * W * 0.03, H * 0.55 + my * H * 0.03];
-  const f = up ? Math.min(H * 0.56, W) : Math.min(H * 0.98, W * 0.62);
+  const vp = up ? [W * 0.5 + mx * W * 0.03, H * lerp(0.78, 0.74, pan)] : [W * lerp(0.725, 0.275, pan) + mx * W * 0.03, H * 0.55 + my * H * 0.03];
+  const f = up ? Math.min(H * 0.5, W) : Math.min(H * 0.98, W * 0.62);
   const box = rect(out > ina ? top : inn), o = Math.max(out, ina);
   const mask = [box.x, box.y, box.x + box.w, box.y + box.h];
   const place = (e, k = 0.42) => { const r = rect(e); return [r.x + r.w / 2, r.y + r.h / 2, Math.min(r.w * k, r.h * k), r.h / 2]; };
@@ -58,7 +63,6 @@ function frame(now) {
   const m = rect(marchEl), w = rect(word), bust = place(narrow.matches ? $('.spot', contact) : rostro, narrow.matches ? 0.47 : 0.44);
   const anchors = [[0, 0, 1, 1], art(0), art(1), art(2), art(3), art(4), [m.x + m.w / 2, m.y + m.h * 0.52, m.w / 2, m.h / 2], [0, 0, 1, 1], bust, [w.x + w.w / 2, w.y + w.h / 2, w.w / 2, w.h / 2]];
   const d = rect(demo), n = rect(notes);
-  crowd.render({ s, t: time, walk, flat: smooth(ramp(0.8, 0.98, p)), anchors, bands: [[d.y, d.b, 1], [n.y, n.b, 1]], mask, lit: 1 - o, vp, f, mx, my, wake: smooth(wake), quiet: box.b > 0 && o > 0.3 ? [mask] : reading() });
 
   // el punto rojo sale primero; la multitud lo sigue
   const k = Math.min(9, Math.floor(goal + 0.86)); let id = String(k), at;
@@ -70,7 +74,10 @@ function frame(now) {
   else at = crowd.focus(k, anchors[k], time, mx, my);
   if (!dot) { dot = at; where = id; }
   if (id !== where) { off = [dot[0] - at[0], dot[1] - at[1]]; where = id; }
-  const e = reduced ? 0 : Math.exp(-dt * 5.5); off = [off[0] * e, off[1] * e]; dot = [at[0] + off[0], at[1] + off[1]];
+  const e = reduced ? 0 : Math.exp(-dt * 3.6); off = [off[0] * e, off[1] * e]; dot = [at[0] + off[0], at[1] + off[1]];
+  const full = k === 9 ? clamp(w.w * 0.014, 6, 22) : up ? 9 : 10; girth = reduced ? full : lerp(girth, full, 1 - Math.exp(-dt * 3)); // al final es el punto del nombre
+  crowd.render({ s, t: time, walk, flat: smooth(ramp(0.8, 0.98, p)), anchors, bands: [[d.y, d.b, 1], [n.y, n.b, 1]], mask, lit: 1 - o, vp, f, mx, my, wake: smooth(wake), quiet: box.b > 0 && o > 0.3 ? [mask] : reading(), dot: [dot[0], dot[1], girth * 1.75] });
+  paint([dot[0], dot[1]], girth, time, dt, reduced);
   rumbo.style.transform = `translate3d(${dot[0].toFixed(2)}px,${(dot[1] + BAR).toFixed(2)}px,0)`;
   pace(dt);
 }
@@ -103,7 +110,7 @@ async function boot() {
     const { createCrowd } = await import('./gl/crowd.js');
     const N = matchMedia('(max-width: 900px), (pointer: coarse)').matches ? 150000 : 360000;
     crowd = await createCrowd(canvas, { N, reduced, name: import.meta.env.VITE_MARCA, font: '"Libre Caslon Display"' });
-    size(); s = target(); $('[data-n]').textContent = N.toLocaleString('es-AR');
+    size(); s = target(); pull = 0; $('[data-n]').textContent = N.toLocaleString('es-AR');
     root.classList.add('on-gl');
     const idle = window.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 900 }) : (f) => setTimeout(f, 60);
     const near = Math.round(s), order = [1, 2, 3, 4, 5, 6, 8, 9].sort((a, b) => Math.abs(a - near) - Math.abs(b - near)); // primero lo que está a la vista
