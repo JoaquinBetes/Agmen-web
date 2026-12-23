@@ -36,7 +36,7 @@ let reel = 0, reelV = 0, pp = 0, ppV = 0;
 const DD = 3.33, FAR = 15.8; // distancias de llegada y de salida, en radios de la boca
 let crowd = null, trig = triggers(), BAR = 64, W = 0, H = 0;
 const PACE = 2.5; // más bajo, más lento
-let s = 0, pull = 0, walk = 0, time = 0, wake = 0, last = 0, mx = 0, my = 0, px = 0, py = 0;
+let s = 0, pull = 0, walk = 0, time = 0, loose = 1, lost = false, awake = false, hop = 0, speed = 0, last = 0, mx = 0, my = 0, px = 0, py = 0;
 let under = 0, girth = 16, lift = 9, sway = 0, swayV = 0, lastY = scrollY, dot = null, off = [0, 0], where = '', picked = null, hidden = false, still = '';
 const rect = (e) => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.top - BAR, w: r.width, h: r.height, b: r.bottom - BAR }; };
 const heroP = () => { const r = hero.getBoundingClientRect(); return clamp(-r.top / Math.max(1, r.height - innerHeight)); };
@@ -57,22 +57,33 @@ function frame(now) {
   requestAnimationFrame(frame);
   if (hidden) return;
   const dt = Math.min(0.05, (now - last) / 1000 || 0.016); last = now;
-  const p = heroP(), [out, ina] = texts(p);
+  const p = heroP(), raw = target(), scene = ramp(0.05, 0.57, p);
+  // un salto largo no recorre lo que hay en el medio: la multitud se suelta y, cuando la página se queda quieta, se ordena directo en lo que toca
+  speed = lerp(speed, Math.abs(scrollY - lastY) / dt, 1 - Math.exp(-dt * 14));
+  if (reduced) loose = 0; else {
+    if (Math.abs(raw + (raw > 0 ? 1 : scene) - s - reel) > 1.3) lost = true; // la distancia cuenta también el recorrido de la cámara
+    if (lost) {
+      loose = Math.min(1, loose + dt / 0.38);
+      if (loose === 1 && speed < 700) { lost = false; s = raw; pull = 0; reel = raw > 0 ? 1 : scene; reelV = 0; pp = p; ppV = 0; walk = 0; hop++; }
+    } else loose = Math.max(0, loose - dt / (awake ? 1.25 : 2.1));
+    if (loose === 0) awake = true;
+  }
   // la cámara va atrás del scroll con un poco de peso; si ya se pasó a otra sección, termina de llegar antes de soltar
-  const aim = reduced ? (p < 0.35 ? 0 : 1) : s > 0.001 ? 1 : ramp(0.05, 0.57, p);
+  const aim = reduced ? (p < 0.35 ? 0 : 1) : s > 0.001 || raw > 0 ? 1 : scene;
   if (reduced) { reel = aim; pp = p; } else {
-    reelV += (30 * (aim - reel) - 11 * reelV) * dt; reel = clamp(reel + reelV * dt); if (Math.abs(aim - reel) < 0.0004 && Math.abs(reelV) < 0.003) { reel = aim; reelV = 0; }
+    reelV = clamp(reelV + (30 * (aim - reel) - 11 * reelV) * dt, -0.95, 0.95); reel = clamp(reel + reelV * dt); if (Math.abs(aim - reel) < 0.0004 && Math.abs(reelV) < 0.003) { reel = aim; reelV = 0; }
     ppV += (30 * (p - pp) - 11 * ppV) * dt; pp += ppV * dt;
   }
-  const outside = reel < 1, goal = outside && !reduced ? 0 : target();
+  const outside = reel < 1, goal = outside && !reduced ? 0 : raw;
+  const [out, ina] = texts(lost || loose > 0 ? p : pp); // los textos van con la cámara
   // la multitud tiene peso: arranca despacio, se acomoda despacio y puede cambiar de idea a mitad de camino
   if (reduced) s = Math.round(goal);
-  else { pull += (PACE * PACE * (goal - s) - 2 * PACE * pull) * dt; s = clamp(s + pull * dt, 0, 9); if (Math.abs(goal - s) < 0.0005 && Math.abs(pull) < 0.001) { s = goal; pull = 0; } }
+  else if (!lost) { pull += (PACE * PACE * (goal - s) - 2 * PACE * pull) * dt; s = clamp(s + pull * dt, 0, 9); if (Math.abs(goal - s) < 0.0005 && Math.abs(pull) < 0.001) { s = goal; pull = 0; } }
   const cur = clamp(Math.round(s), 1, 5) - 1;
   if (plates[cur] && !plates[cur].hasAttribute('data-on')) plates.forEach((e, k) => e.toggleAttribute('data-on', k === cur));
   if (!crowd) return;
   if (reduced) { const k = `${scrollY}|${W}|${H}|${crowd.forms.filter(Boolean).length}|${fork.classList.contains('on')}${run.dataset.pick}|${document.body.scrollHeight}`; if (k === still) return; still = k; } // quieto: sólo se redibuja si algo cambió
-  if (!reduced) { time += dt; mx = lerp(mx, px, 1 - Math.exp(-dt * 3)); my = lerp(my, py, 1 - Math.exp(-dt * 3)); wake = Math.min(1, wake + dt / 2.1); } else wake = 1;
+  if (!reduced) { time += dt; mx = lerp(mx, px, 1 - Math.exp(-dt * 3)); my = lerp(my, py, 1 - Math.exp(-dt * 3)); }
   // la escalera baja sola, y más rápido con el scroll; nunca llega
   const way = reduced ? 0.2 : 0.2 + time * 0.03 + smooth(ramp(0.1, 1, pp)) * 3; walk = reduced ? way : walk ? lerp(walk, way, 1 - Math.exp(-dt * 3.4)) : way;
   const up = upright.matches; crane.progress(reel);
@@ -89,7 +100,7 @@ function frame(now) {
   const d = rect(demo), n = rect(notes);
 
   // el punto rojo sale primero; la multitud lo sigue
-  const k = Math.min(9, Math.floor(goal + 0.86)); let id = String(k), at;
+  const k = Math.min(9, Math.floor((lost ? raw : goal) + 0.86)); let id = String(k), at;
   const node = (e) => { const r = rect(e); return [r.x + r.w / 2, r.y + r.h / 2]; };
   if (k === 0) at = axis(shot.ball);
   else if (k === 6 && fork.classList.contains('on') && rect(fork).y < H * 0.86) { const e = picked ?? $('.ask .node'); id = picked ? `6${picked.dataset.k}` : '6n'; at = node(e); }
@@ -98,11 +109,12 @@ function frame(now) {
   else at = crowd.focus(k, anchors[k], time, mx, my);
   at = [at[0], Math.min(at[1], H - 34)]; // nunca se pierde de vista: si lo que sigue está abajo, espera en el borde
   if (!dot) { dot = at; where = id; }
+  id += `·${hop}`; if (lost) { at = dot; id = where; off = [0, 0]; } // sin rumbo no hay a dónde ir: espera
   if (id !== where) { off = [dot[0] - at[0], dot[1] - at[1]]; where = id; }
   const e = reduced ? 0 : Math.exp(-dt * 3.6); off = [off[0] * e, off[1] * e]; dot = [at[0] + off[0], at[1] + off[1]];
-  crowd.render({ s, t: time, walk, tilt, out: outside && s < 0.001, calm: lerp(0.2, 0.42, clamp(s)), anchors, bands: [[d.y, d.b, 1], [n.y, n.b, 1]], mask, lit: 1 - o, vp, f, mx, my, wake: smooth(wake), quiet: box.b > 0 && o > 0.3 ? [mask] : reading() });
+  crowd.render({ s, t: time, walk, tilt, out: outside && s < 0.001, calm: lerp(0.2, 0.42, clamp(s)), anchors, bands: [[d.y, d.b, 1], [n.y, n.b, 1]], mask, lit: 1 - o, vp, f, mx, my, loose: smooth(loose), quiet: box.b > 0 && o > 0.3 ? [mask] : reading() });
   // flota siempre: sube y baja, se queda atrás cuando se mueve la página y vuelve pasándose un poco
-  const word9 = k === 9, small = id === '8v' || word9 || k === 6, amp = small ? 2.6 : k === 0 ? 11 : 9, full = word9 ? clamp(w.w * 0.026, 12, 34) : k === 0 ? 24 : 16;
+  const word9 = k === 9, small = id.startsWith('8v') || word9 || k === 6, amp = small ? 2.6 : k === 0 ? 11 : 9, full = word9 ? clamp(w.w * 0.026, 12, 34) : k === 0 ? 24 : 16;
   girth = reduced ? full : lerp(girth, full, 1 - Math.exp(-dt * 4));
   let fx = 0, fy = 0, puff = 1;
   if (!reduced) {
@@ -142,7 +154,7 @@ async function boot() {
     const { createCrowd } = await import('./gl/crowd.js');
     const N = matchMedia('(max-width: 900px), (pointer: coarse)').matches ? 150000 : 360000;
     crowd = await createCrowd(canvas, { N, reduced, name: import.meta.env.VITE_MARCA, font: '"Libre Caslon Display"' });
-    size(); s = target(); pull = 0; $('[data-n]').textContent = N.toLocaleString('es-AR');
+    size(); s = target(); pull = 0; pp = heroP(); reel = s > 0 ? 1 : ramp(0.05, 0.57, pp); $('[data-n]').textContent = N.toLocaleString('es-AR');
     root.classList.add('on-gl');
     const idle = window.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 900 }) : (f) => setTimeout(f, 60);
     const near = Math.round(s), order = [1, 2, 3, 4, 5, 6, 8, 9].sort((a, b) => Math.abs(a - near) - Math.abs(b - near)); // primero lo que está a la vista

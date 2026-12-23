@@ -11,6 +11,6 @@ const an=[W/2,H/2,S,H*.3],A=Array.from({length:10},(_,k)=>k==6?[W/2,H/2,W/2,H*.3
 const M=q.get('mask')?q.get('mask').split(',').map(Number):[-1e4,-1e4,-1e4,-1e4];
 if(q.get('thin'))c.thin(g('thin',1));const vv=[g('vx',.68)*W,g('vy',.55)*H],ff=g('f',.46)*H,ti=[g('tx',0),g('ty',0)];c.aim({phi:g('phi',Math.PI/2),dist:g('dist',3.33),ty:g('mira',0),yaw:g('yaw',0),w:g('w',1)},vv,ff,ti);
 if(g('out',0))await c.need(10);
-c.render({out:!!g('out',0),s,t:g('t',3),walk:g('walk',.2),tilt:[g('tx',0),g('ty',0)],calm:g('calm',.2),anchors:A,bands:[[0,g('split',1)*H,pale?1:0]],mask:M,vp:[g('vx',.68)*W,g('vy',.55)*H],f:g('f',.46)*H,mx:0,my:0});
+c.render({out:!!g('out',0),s,t:g('t',3),walk:g('walk',.2),tilt:[g('tx',0),g('ty',0)],calm:g('calm',.2),anchors:A,bands:[[0,g('split',1)*H,pale?1:0]],mask:M,vp:[g('vx',.68)*W,g('vy',.55)*H],f:g('f',.46)*H,loose:g('loose',0),mx:0,my:0});
 document.body.dataset.ok=1;
 </script>

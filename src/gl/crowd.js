@@ -17,10 +17,11 @@ const camera = /* glsl */ `
 
 const place = camera + /* glsl */ `
   attribute vec4 pA, pB, nA, nB, rnd;
-  uniform int kA, kB; uniform float uM, uT, uDpr, uN, uLit, uInk, uAmb, uOut, uWake;
+  uniform int kA, kB; uniform float uM, uT, uDpr, uN, uLit, uInk, uAmb, uOut, uLoose;
   uniform vec4 cA, cB, uMask, uQuiet[4]; uniform mat3 rA, rB; uniform vec3 uBand[4];
   varying vec3 vC; varying vec2 vR; varying float vS;
   struct Q { vec2 p; float z, t, s, k; };
+  float loose(){ float l = clamp(uLoose * 1.9 - rnd.y * .9, 0., 1.); return l * l * (3. - 2. * l); } // cuánto se soltó cada punto
   float h1(float n){ return fract(sin(n * 91.345) * 47453.5453); }
   float light(vec3 n){
     float d = max(dot(n, normalize(vec3(-.62, .62, .55))), 0.);
@@ -78,9 +79,7 @@ const vert = place + /* glsl */ `
     float amb = step(.955, rnd.w), an = rnd.z * 6.2831853, z, k, t, s, fly; vec2 p;
     if (uOut > .5) { // un solo objeto y una sola cámara: a medida que se acerca, más puntos pasan de los muros a la escalera
       Q q; bool in_ = rnd.y < uCam.w; if (in_) q = inside(pB); else q = outside(pA, nA);
-      float e = clamp(uWake * 1.9 - rnd.y * .9, 0., 1.); e = e * e * (3. - 2. * e); fly = sin(e * 3.14159265);
-      vec2 w0 = vec2(fract(rnd.x * 9.31 + rnd.w), fract(rnd.z * 7.7 + rnd.x * 5.)) * uRes; p = mix(w0, q.p, e) + vec2(cos(an), sin(an * 1.7 + 1.)) * fly * 60.;
-      z = q.z; k = 0.; s = q.s / sqrt(uN); t = q.t * (uCam.w >= 1. ? 1. : smoothstep(0., .03, abs(rnd.y - uCam.w))); t = mix(.055, t, e); if (e < .98) z = min(z, 0.);
+      p = q.p; fly = 0.; z = q.z; k = 0.; s = q.s / sqrt(uN); t = q.t * (uCam.w >= 1. ? 1. : smoothstep(0., .03, abs(rnd.y - uCam.w)));
     } else {
     float e = clamp(uM * 1.9 - rnd.y * .9, 0., 1.); e = e * e * (3. - 2. * e);
     Q a = at(kA, pA, nA, cA, rA), b = at(kB, pB, nB, cB, rB);
@@ -91,11 +90,14 @@ const vert = place + /* glsl */ `
     if (fly > .02) z = min(z, 0.) - fly * .6;
     t = mix(t, .2, fly);
     }
+    // sin rumbo: al entrar, y en los saltos largos, la multitud se suelta y después se ordena de una vez en lo que toca
+    float l = loose(), lf = sin(l * 3.14159265); vec2 w0 = vec2(fract(rnd.x * 9.31 + rnd.w), fract(rnd.z * 7.7 + rnd.x * 5.)) * uRes;
+    p = mix(p, w0, l) + vec2(cos(an), sin(an * 1.7 + 1.)) * lf * 60.; t = mix(t, .055, l); s = mix(s, 1.5 / sqrt(uN), l); k *= 1. - l; if (l > .02) z = min(z, 0.);
     // el resto de la multitud: unos pocos que nunca encuentran lugar
     vec2 w = vec2(fract(rnd.x * 7.13 + uT * .0011 * (h1(rnd.x) - .3)), fract(rnd.z * 5.7 + rnd.x * 3. - uT * .0009)) * uRes;
     p = mix(p, w, amb); z = mix(z, -.9, amb); t = mix(t, uAmb, amb);
     // el ruido se aparta de las palabras
-    for (int i = 0; i < 4; i++) { vec2 q = max(max(uQuiet[i].xy - p, p - uQuiet[i].zw), 0.); t *= 1. - amb * (1. - smoothstep(4., 44., length(q))); } k *= 1. - amb; s = mix(s, 1.35 / sqrt(uN), amb);
+    for (int i = 0; i < 4; i++) { vec2 q = max(max(uQuiet[i].xy - p, p - uQuiet[i].zw), 0.); t *= 1. - max(amb, l) * (1. - smoothstep(4., 44., length(q))); } k *= 1. - amb; s = mix(s, 1.35 / sqrt(uN), amb);
     float pale = 0.; for (int i = 0; i < 4; i++) if (p.y >= uBand[i].x && p.y < uBand[i].y) pale = uBand[i].z;
     t = mix(t, t < -.5 ? -1. : (1. - t) * .82, k * pale); // sobre claro la tinta dibuja la sombra; sobre oscuro, la luz
     float on = smoothstep(rnd.x - .05, rnd.x + .05, t * 1.04) * smoothstep(.002, .03, t);
@@ -118,7 +120,7 @@ const frag = /* glsl */ `
 const depthVert = place + /* glsl */ `
   void main(){
     float e = clamp(uM * 1.9 - rnd.y * .9, 0., 1.); bool A = e < .02; Q q; if (A) q = at(kA, pA, nA, cA, rA); else q = at(kB, pB, nB, cB, rB); int k = A ? kA : kB;
-    bool off = (e > .02 && e < .98) || (k != 1 && k != 2) || rnd.w >= .955; float s = (A ? cA.z : cB.z);
+    bool off = loose() > .02 || (e > .02 && e < .98) || (k != 1 && k != 2) || rnd.w >= .955; float s = (A ? cA.z : cB.z);
     gl_PointSize = (s * .021 / sqrt(uN) + 1.) * uDpr;
     gl_Position = off ? vec4(2., 2., 2., 1.) : vec4(q.p.x / uRes.x * 2. - 1., 1. - q.p.y / uRes.y * 2., q.z + .02, 1.);
   }
@@ -152,7 +154,7 @@ export async function createCrowd(canvas, { N, reduced, name, font }) {
     kA: { value: 0 }, kB: { value: 0 }, uM: { value: 0 }, uT: { value: 0 }, uDpr: { value: 1 }, uWalk: { value: 0 }, uF: { value: 1 }, uN: { value: N / 1e5 }, uLit: { value: 0.12 },
     uRes: { value: new THREE.Vector2() }, uVp: { value: new THREE.Vector2() }, cA: { value: new THREE.Vector4() }, cB: { value: new THREE.Vector4() }, uMask: { value: new THREE.Vector4(-1e4, -1e4, -1e4, -1e4) },
     rA: { value: new THREE.Matrix3() }, rB: { value: new THREE.Matrix3() }, uBand: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) },
-    uQuiet: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(-1e4, -1e4, -1e4, -1e4)) }, uTilt: { value: new THREE.Vector2() }, uEye: { value: new THREE.Vector3() }, uCam: { value: new THREE.Vector4() }, uYaw: { value: 0 }, uOut: { value: 0 }, uWake: { value: 1 }, uInk: { value: 2.6e-5 }, uAmb: { value: 0.5 },
+    uQuiet: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(-1e4, -1e4, -1e4, -1e4)) }, uTilt: { value: new THREE.Vector2() }, uEye: { value: new THREE.Vector3() }, uCam: { value: new THREE.Vector4() }, uYaw: { value: 0 }, uOut: { value: 0 }, uLoose: { value: 1 }, uInk: { value: 2.6e-5 }, uAmb: { value: 0.5 },
   };
   const geo = new THREE.BufferGeometry(); geo.setAttribute('rnd', new THREE.BufferAttribute(data, 4)); geo.setDrawRange(0, N);
   const forms = []; // cada figura se calcula una vez, en un hueco libre
@@ -197,18 +199,18 @@ export async function createCrowd(canvas, { N, reduced, name, font }) {
     },
     /** menos puntos si el equipo no llega: la forma se mantiene, el grano se abre */
     thin(k) { geo.setDrawRange(0, Math.floor(N * k)); U.uN.value = (N * k) / 1e5; },
-    render({ s, t, walk, tilt = [0, 0], calm = 0.5, out = false, anchors, bands, mask, lit = 0.12, vp, f, mx, my, quiet = [], wake = 1 }) {
+    render({ s, t, walk, tilt = [0, 0], calm = 0.5, out = false, anchors, bands, mask, lit = 0.12, vp, f, mx, my, quiet = [], loose = 0 }) {
       U.uTilt.value.set(...tilt); U.uAmb.value = calm;
       for (let i = 0; i < 4; i++) U.uQuiet.value[i].set(...(quiet[i] ?? [-1e4, -1e4, -1e4, -1e4]));
       let a = Math.min(Math.floor(s), 9), b = Math.min(a + 1, 9), m = s - a;
-      U.uOut.value = out ? 1 : 0; U.uWake.value = wake; U.uLit.value = lit;
-      if (out) { a = 10; b = 0; m = 0; } else if (wake < 1) { a = 7; b = Math.round(s); m = wake; }
+      U.uOut.value = out ? 1 : 0; U.uLoose.value = loose; U.uLit.value = lit;
+      if (out) { a = 10; b = 0; m = 0; }
       if (!forms[a]) { a = forms[b] && m > 0.5 ? b : 7; } if (!forms[b]) b = a;
       U.kA.value = ORDEN[a] ?? 0; U.kB.value = ORDEN[b]; U.uM.value = a === b ? 0 : m; U.uT.value = t; U.uWalk.value = walk; U.uVp.value.set(...vp); U.uF.value = f; U.uMask.value.set(...mask);
       U.cA.value.set(...(anchors[a] ?? anchors[0])); U.cB.value.set(...anchors[b]); U.rA.value.setFromMatrix4(pose(a, t, mx, my)); U.rB.value.setFromMatrix4(pose(b, t, mx, my));
       for (let i = 0; i < 4; i++) U.uBand.value[i].set(...(bands[i] ?? [-1, -1, 0]));
       geo.attributes.pA = forms[a].p; geo.attributes.nA = forms[a].n; geo.attributes.pB = forms[b].p; geo.attributes.nB = forms[b].n;
-      body.visible = out && wake > 0.98; depth.visible = !out && [a, b].some((k) => ORDEN[k] === 1 || ORDEN[k] === 2);
+      body.visible = out; depth.visible = !out && [a, b].some((k) => ORDEN[k] === 1 || ORDEN[k] === 2);
       renderer.clear(); renderer.render(scene, cam);
     },
   };
