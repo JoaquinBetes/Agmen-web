@@ -1,4 +1,3 @@
-import { createRumbo } from './rumbo.js';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -10,18 +9,17 @@ const lerp = (a, b, t) => a + (b - a) * t;
 const smooth = (t) => t * t * (3 - 2 * t);
 
 // ---------- la multitud y el rumbo
-// s dice qué figura toca: 0 galería · 1-5 entradas del diccionario · 6 columna que se bifurca
+// s dice qué figura toca: 0 escalera · 1-5 entradas del diccionario · 6 columna que se bifurca
 // 7 ruido · 8 rostro · 9 nombre. Sale del scroll, así que siempre se puede volver atrás.
 const canvas = $('#multitud'), rumbo = $('.rumbo'), hero = $('.hero'), stage = $('.stage'), top = $('.hero-top'), inn = $('.hero-in');
 const arts = $$('.dict article'), plates = $$('.plate span'), demo = $('.demo'), notes = $('.notes'), contact = $('.contact'), nest = $('.nest');
 const shared = $('#spot'), rostro = $('#spot-rostro'), word = $('#word'), marchEl = $('#march');
 const narrow = matchMedia('(max-width: 900px)'), upright = matchMedia('(max-width: 640px), (max-aspect-ratio: 4/5)');
 const triggers = () => [narrow.matches ? arts[0] : $('.intro'), ...arts.slice(1), marchEl, $('.process'), notes, $('.end')];
-const paint = createRumbo(rumbo, () => getComputedStyle(root).getPropertyValue('--red'));
 let crowd = null, trig = triggers(), BAR = 64, W = 0, H = 0;
 const PACE = 3.2; // más bajo, más lento
 let s = 0, pull = 0, walk = 0, time = 0, wake = 0, last = 0, mx = 0, my = 0, px = 0, py = 0;
-let girth = 10, dot = null, off = [0, 0], where = '', picked = null, hidden = false, still = '';
+let girth = 16, lift = 9, sway = 0, swayV = 0, lastY = scrollY, dot = null, off = [0, 0], where = '', picked = null, hidden = false, still = '';
 const rect = (e) => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.top - BAR, w: r.width, h: r.height, b: r.bottom - BAR }; };
 const heroP = () => { const r = hero.getBoundingClientRect(); return clamp(-r.top / Math.max(1, r.height - innerHeight)); };
 
@@ -51,15 +49,16 @@ function frame(now) {
   if (!crowd) return;
   if (reduced) { const k = `${scrollY}|${W}|${H}|${crowd.forms.filter(Boolean).length}|${fork.classList.contains('on')}${run.dataset.pick}|${document.body.scrollHeight}`; if (k === still) return; still = k; } // quieto: sólo se redibuja si algo cambió
   if (!reduced) { time += dt; mx = lerp(mx, px, 1 - Math.exp(-dt * 3)); my = lerp(my, py, 1 - Math.exp(-dt * 3)); wake = Math.min(1, wake + dt / 2.1); } else wake = 1;
-  // la galería avanza sola, y más rápido con el scroll; nunca llega
-  const way = reduced ? 0.08 : 0.08 + time * 0.022 + smooth(p) * 5; walk = reduced ? way : walk ? lerp(walk, way, 1 - Math.exp(-dt * 3.4)) : way;
-  const up = upright.matches, pan = smooth(ramp(0.2, 0.55, p));
-  const vp = up ? [W * 0.5 + mx * W * 0.03, H * lerp(0.78, 0.74, pan)] : [W * lerp(0.725, 0.275, pan) + mx * W * 0.03, H * 0.55 + my * H * 0.03];
-  const f = up ? Math.min(H * 0.5, W) : Math.min(H * 0.98, W * 0.62);
+  // la escalera baja sola, y más rápido con el scroll; nunca llega
+  const way = reduced ? 0.2 : 0.2 + time * 0.03 + smooth(p) * 3.4; walk = reduced ? way : walk ? lerp(walk, way, 1 - Math.exp(-dt * 3.4)) : way;
+  const up = upright.matches, pan = smooth(ramp(0.2, 0.55, p)), dive = reduced ? 0 : Math.sin(Math.PI * ramp(0.1, 0.54, p)) ** 2; // entre un texto y el otro, se pasa por adentro
+  const base = up ? Math.min(W * 0.45, H * 0.225) : Math.min(H * 0.45, W * 0.248), f = lerp(base, Math.max(base * 1.3, H * 0.86), dive);
+  const vp = up ? [W * 0.5, H * lerp(0.762, 0.72, pan)] : [W * lerp(0.728, 0.272, pan), H * 0.5];
+  const tilt = [f * (0.09 + mx * 0.16 + (reduced ? 0 : Math.sin(time * 0.31) * 0.035)), f * (-0.07 + my * 0.16 + (reduced ? 0 : Math.cos(time * 0.24) * 0.035))];
   const box = rect(out > ina ? top : inn), o = Math.max(out, ina);
-  const mask = [box.x, box.y, box.x + box.w, box.y + box.h];
+  const mask = [box.x, box.y, box.x + box.w * (up ? 1 : 0.92), box.y + box.h];
   const place = (e, k = 0.42) => { const r = rect(e); return [r.x + r.w / 2, r.y + r.h / 2, Math.min(r.w * k, r.h * k), r.h / 2]; };
-  const art = (i) => place(narrow.matches ? $('.spot', arts[i]) : shared, narrow.matches ? 0.45 : 0.41);
+  const art = (i) => { const q = place(narrow.matches ? $('.spot', arts[i]) : shared, narrow.matches ? 0.45 : 0.41); if (!narrow.matches) q[1] = Math.min(q[1], q[3]); return q; }; // la lámina espera en su lugar
   const m = rect(marchEl), w = rect(word), bust = place(narrow.matches ? $('.spot', contact) : rostro, narrow.matches ? 0.47 : 0.44);
   const anchors = [[0, 0, 1, 1], art(0), art(1), art(2), art(3), art(4), [m.x + m.w / 2, m.y + m.h * 0.52, m.w / 2, m.h / 2], [0, 0, 1, 1], bust, [w.x + w.w / 2, w.y + w.h / 2, w.w / 2, w.h / 2]];
   const d = rect(demo), n = rect(notes);
@@ -67,18 +66,26 @@ function frame(now) {
   // el punto rojo sale primero; la multitud lo sigue
   const k = Math.min(9, Math.floor(goal + 0.86)); let id = String(k), at;
   const node = (e) => { const r = rect(e); return [r.x + r.w / 2, r.y + r.h / 2]; };
-  if (k === 0) at = vp;
+  if (k === 0) at = [vp[0] + tilt[0] * 0.7, vp[1] + tilt[1] * 0.7];
   else if (k === 6 && fork.classList.contains('on') && rect(fork).y < H * 0.86) { const e = picked ?? $('.ask .node'); id = picked ? `6${picked.dataset.k}` : '6n'; at = node(e); }
   else if (k === 7) at = node($('#fin-etapas'));
   else if (k === 8) { const low = contact.getBoundingClientRect().top < innerHeight * 0.55; id = low ? '8v' : '8'; at = node(low ? $('#punto-vos') : $('#punto-notas')); }
   else at = crowd.focus(k, anchors[k], time, mx, my);
+  at = [at[0], Math.min(at[1], H - 34)]; // nunca se pierde de vista: si lo que sigue está abajo, espera en el borde
   if (!dot) { dot = at; where = id; }
   if (id !== where) { off = [dot[0] - at[0], dot[1] - at[1]]; where = id; }
   const e = reduced ? 0 : Math.exp(-dt * 3.6); off = [off[0] * e, off[1] * e]; dot = [at[0] + off[0], at[1] + off[1]];
-  const full = k === 9 ? clamp(w.w * 0.014, 6, 22) : up ? 9 : 10; girth = reduced ? full : lerp(girth, full, 1 - Math.exp(-dt * 3)); // al final es el punto del nombre
-  crowd.render({ s, t: time, walk, flat: smooth(ramp(0.8, 0.98, p)), anchors, bands: [[d.y, d.b, 1], [n.y, n.b, 1]], mask, lit: 1 - o, vp, f, mx, my, wake: smooth(wake), quiet: box.b > 0 && o > 0.3 ? [mask] : reading(), dot: [dot[0], dot[1], girth * 1.75] });
-  paint([dot[0], dot[1]], girth, time, dt, reduced);
-  rumbo.style.transform = `translate3d(${dot[0].toFixed(2)}px,${(dot[1] + BAR).toFixed(2)}px,0)`;
+  crowd.render({ s, t: time, walk, tilt, calm: lerp(0.2, 0.42, clamp(s)), anchors, bands: [[d.y, d.b, 1], [n.y, n.b, 1]], mask, lit: 1 - o, vp, f, mx, my, wake: smooth(wake), quiet: box.b > 0 && o > 0.3 ? [mask] : reading() });
+  // flota siempre: sube y baja, se queda atrás cuando se mueve la página y vuelve pasándose un poco
+  const word9 = k === 9, small = id === '8v' || word9 || k === 6, amp = small ? 2.6 : k === 0 ? 11 : 9, full = word9 ? clamp(w.w * 0.026, 12, 34) : k === 0 ? 24 : 16;
+  girth = reduced ? full : lerp(girth, full, 1 - Math.exp(-dt * 4));
+  let fx = 0, fy = 0, puff = 1;
+  if (!reduced) {
+    swayV += (clamp(scrollY - lastY, -90, 90) * -9 - 46 * sway - 6.2 * swayV) * dt; sway = clamp(sway + swayV * dt, -46, 46); lift = lerp(lift, amp, 1 - Math.exp(-dt * 2.4));
+    fx = lift * (0.5 * Math.sin(time * 0.83 + 1) + 0.18 * Math.sin(time * 1.9)); fy = lift * (Math.sin(time * 1.35) + 0.22 * Math.sin(time * 2.3 + 2)) + sway * (small ? 0.3 : 1); puff = 1 + 0.045 * Math.sin(time * 1.35 + 0.9);
+  }
+  lastY = scrollY;
+  rumbo.style.transform = `translate3d(${(dot[0] + fx).toFixed(2)}px,${(dot[1] + fy + BAR).toFixed(2)}px,0) scale(${((girth * puff) / 36).toFixed(4)})`;
   pace(dt);
 }
 // si el equipo no llega a tiempo, baja la definición y después la cantidad

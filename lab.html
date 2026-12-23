@@ -9,6 +9,6 @@ const c=await createCrowd(document.getElementById('c'),{N:g('n',150000),reduced:
 c.resize(W,H,g('dpr',1));const s=g('s',0);await c.need(Math.floor(s));await c.need(Math.min(9,Math.ceil(s)));
 const an=[W/2,H/2,S,H*.3],A=Array.from({length:10},(_,k)=>k==6?[W/2,H/2,W/2,H*.3]:k==9?[W/2,H/2,W*.45,H*.3]:an);
 const M=q.get('mask')?q.get('mask').split(',').map(Number):[-1e4,-1e4,-1e4,-1e4];
-c.render({s,t:g('t',3),walk:g('walk',.2),flat:g('flat',0),anchors:A,bands:[[0,g('split',1)*H,pale?1:0]],mask:M,vp:[g('vx',.68)*W,g('vy',.55)*H],f:g('f',1.25)*H,mx:0,my:0});
+c.render({s,t:g('t',3),walk:g('walk',.2),tilt:[g('tx',0),g('ty',0)],calm:g('calm',.2),anchors:A,bands:[[0,g('split',1)*H,pale?1:0]],mask:M,vp:[g('vx',.68)*W,g('vy',.55)*H],f:g('f',.46)*H,mx:0,my:0});
 document.body.dataset.ok=1;
 </script>

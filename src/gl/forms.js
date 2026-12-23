@@ -1,7 +1,7 @@
 // Las figuras. Cada una dice dónde va cada punto de la multitud: el punto i es
 // siempre el mismo, lo que cambia es su lugar.
 // p = x, y, z y un dato propio · n = normal (cero: el tono ya viene resuelto) y tono/oclusión
-export const L = 2.3, T = 0.55, R = 0.75, YS = 0.5; // módulo de la galería: largo, espesor, luz del arco y arranque
+const R = 0.75, YS = 0.5; // el arco: luz y arranque
 const TAU = Math.PI * 2;
 const G1 = 0.8191725133961645, G2 = 0.6710436067037893, G3 = 0.5497004779019703; // sucesión R3: pareja sin ser regular
 const fr = (x) => x - Math.floor(x);
@@ -48,7 +48,7 @@ function relief(x, y) {
   return h;
 }
 /** Tono 0..1 del muro, con luz rasante desde arriba a la derecha. */
-export function wallTone(x, y) {
+function wallTone(x, y) {
   const h = relief(x, y); if (h < 0) return -1;
   const e = 0.012, hx = relief(x + e, y), hy = relief(x, y + e);
   let t = 0.4;
@@ -73,39 +73,25 @@ export function wallTone(x, y) {
   return cl(t * (0.46 + 0.8 * st(-0.8, 0.4, d)));
 }
 
-/** 0 · Galería: un módulo que se repite sin fin. w = cada cuántos módulos vuelve a empezar el punto. */
-export function gallery(N, rnd) {
-  const f = make(N), J = 8, rho = (j) => [1.2, 0.74, 0.33, 0.18, 0.11, 0.07, 0.045, 0.03][j] ?? 0, acc = [];
-  let s = 0; for (let n = 1; n <= J; n++) { s += n * (rho(n - 1) - rho(n)); acc.push(s); }
-  const seq = new Float64Array(600).map((_, i) => i * 7919.37); let c, id; // cada tramo reparte parejo por su cuenta
-  const far = Math.round(N * 0.046); // la fila que va adelante, repartida entre toda la multitud
+/** 0 · Escalera: baja en espiral y cada vuelta es la anterior más chica, así que nunca termina.
+ *  x = ángulo, y = hacia dónde mira, z = profundidad en vueltas, w = cada cuántas vueltas vuelve a empezar el punto (0: el brocal). */
+export const Q = 0.62, STEPS = 24;
+export function stairTone(a, z) { // a: 0..1 de una vuelta
+  const k = Math.floor(a * STEPS), u = fr(a * STEPS), b = fr(z - a), c = fr(z - (k + 0.5) / STEPS); // b sigue la baranda; c, el escalón
+  if (b > 0.8 && b < 0.862) return [1, 1]; // pasamanos
+  if (b > 0.772 && b < 0.878) return [0, 0];
+  if (b >= 0.878) { const g = Math.abs(fr(a * STEPS * 4) - 0.5) * 2, h = (b - 0.878) / 0.122; return [g < 0.3 + 0.16 * Math.cos(h * 9) ? 0.95 - 0.55 * h : 0, 1]; } // balaustres, en escorzo
+  if (u < 0.055) return [0, 0]; // el filo de cada escalón
+  return [(0.1 + 0.9 * st(0.0, 0.42, c)) * (1 - 0.8 * st(0.34, 1, u)) * (0.9 + 0.1 * hash(k, 2)), 0];
+}
+export function stair(N, rnd) {
+  const f = make(N), J = 7, rho = (j) => (j < J ? Q ** (2 * j) : 0), acc = [];
+  let s = 0, c = 0; for (let n = 1; n <= J; n++) { s += n * (rho(n - 1) - rho(n)); acc.push(s); }
   for (let i = 0; i < N; i++) {
-    if (Math.floor(((i + 1) * far) / N) > Math.floor((i * far) / N)) {
-      const a = rnd() * TAU, q = 1.3 * rnd() ** 1.7;
-      put(f, i, Math.cos(a) * q, Math.sin(a) * q * 1.15, rnd(), 0, 0, 0, 0, 1); continue;
-    }
+    if (i % 29 === 0) { const e = rnd(); put(f, i, rnd(), 1.012 + 0.03 * e, 0, 0, 0, 0, 0, 1); continue; }
     const u = rnd() * s; let n = 0; while (acc[n] < u) n++; n++;
-    const zk = Math.floor(rnd() * n) * L, which = rnd(), wx = 6.8, wy = n < 3 ? 2.75 : 3.2, j1 = () => (rnd() - 0.5) * 0.06;
-    id = n * 9 + Math.round(zk / L) + (which < 0.76 ? 0 : which < 0.86 ? 100 : 200); c = seq[id];
-    if (which < 0.76) {
-      let x, y, t; do { c++; x = (fr(c * G1) - 0.5) * wx + j1(); y = -1 + fr(c * G2) * wy + j1(); t = wallTone(x, y); } while (t < 0 || fr(c * G3) > t ** 1.5 * 1.15);
-      put(f, i, x, y, 0.004 + zk, n, 0, 0, 0, 1);
-    } else if (which < 0.86) { // intradós
-      let x, y, z, t, a; do {
-        c++; const v = fr(c * G1 + j1() * 0.12) * (Math.PI * R + 2 * (1 + YS)); z = fr(c * G2) * T + j1() * 0.3;
-        if (v < 1 + YS) { x = -R; y = -1 + v; a = Math.PI; } else if (v > 1 + YS + Math.PI * R) { x = R; y = -1 + (v - 1 - YS - Math.PI * R); a = 0; } else { a = Math.PI - (v - 1 - YS) / R; x = Math.cos(a) * R; y = YS + Math.sin(a) * R; }
-        t = 0.1 + 0.85 * Math.max(0, -Math.cos(a - 0.5)) ; if (fr(z / 0.19) < 0.07) t *= 0.2; if (y < YS ? fr(y / 0.3) < 0.05 : fr(a * 5) < 0.06) t *= 0.3;
-      } while (fr(c * G3) > t);
-      put(f, i, x, y, z + zk, n, 0, 0, 0, 1);
-    } else { // solado en damero
-      let x, z, t; do {
-        c++; x = (fr(c * G1) - 0.5) * 7; z = fr(c * G2) * L;
-        const a = Math.floor(x / 0.5 + 100), b = Math.floor(z / (L / 4)); t = (a + b) & 1 ? 0.78 : 0.13;
-        t *= 0.55 + 0.7 * noise(x * 4, z * 4); if (z < T && Math.abs(x) > R) t = 0;
-      } while (fr(c * G3) > t);
-      put(f, i, x, -1, z + zk, n, 0, 0, 0, 1);
-    }
-    seq[id] = c;
+    let a, z, t; do { c++; a = fr(c * G1); z = fr(c * G2); t = stairTone(a, z); } while (fr(c * G3) > t[0]);
+    put(f, i, a, t[1], z + Math.floor(rnd() * n), n, 0, 0, 0, 1);
   }
   return f;
 }

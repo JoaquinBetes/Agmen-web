@@ -25,7 +25,7 @@ Toda la página está dibujada por **una sola multitud de puntos**. Son siempre 
 
 | Sección | Figura |
 | --- | --- |
-| Portada | Una galería de arcos que avanza y no termina |
+| Portada | Una escalera en espiral que baja y no termina |
 | Diccionario | Esfera, cinta de una cara, esfera de esferas, puerta dentro de puerta, anfiteatro |
 | Enjambre | Una columna en marcha que se bifurca |
 | Etapas | Ruido, detrás de marcos que se contienen |
@@ -37,7 +37,6 @@ Toda la página está dibujada por **una sola multitud de puntos**. Son siempre 
 - `src/gl/forms.js`: las figuras. Cada función dice dónde va cada punto.
 - `src/gl/crowd.js`: el motor (posición, luz, puntillismo, transiciones).
 - `src/main.js`: relación entre scroll y figura, punto rojo, demo, notas y formulario.
-- `src/rumbo.js`: el punto rojo, hecho de granos.
 - `src/style.css`: todo el diseño. El rojo es `--red`.
 - `lab.html`: banco de pruebas de una figura (`/lab.html?s=3`; `s=2.5` muestra una transición).
 

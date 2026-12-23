@@ -35,7 +35,7 @@ a{color:inherit;text-decoration-thickness:1px;text-underline-offset:.2em}
 /* La multitud vive en un solo lienzo, entre el fondo de cada sección y su texto */
 #multitud{position:fixed;inset:var(--bar) 0 0;width:100%;height:calc(100vh - var(--bar));z-index:1;pointer-events:none;opacity:0;transition:opacity 500ms ease}
 .on-gl #multitud{opacity:1}
-.rumbo{position:fixed;left:0;top:0;z-index:3;width:320px;height:320px;margin:-160px 0 0 -160px;pointer-events:none;opacity:0;transition:opacity 500ms ease 500ms;will-change:transform}
+.rumbo{position:fixed;left:0;top:0;z-index:3;width:36px;height:36px;margin:-18px 0 0 -18px;background:var(--red);border-radius:52% 48% 46% 54%/50% 55% 45% 50%;pointer-events:none;opacity:0;transition:opacity 500ms ease 500ms;will-change:transform}
 .on-gl .rumbo{opacity:1}
 .hero-top,.hero-in,.dict>*,.plate,.demo-in,.head,.nest,.notes>*,.contact>*:not(.spot),.foot{position:relative;z-index:2}
 .hero,.services,.process,.contact,.end{position:relative}
@@ -85,7 +85,7 @@ html:not(.on-gl) .node{background:var(--red);border-radius:50%}
   .menu a{font:400 clamp(2.4rem,11vw,3.4rem)/1.2 var(--display);letter-spacing:-.02em;text-decoration:none}
 }
 
-/* galería */
+/* portada */
 .hero{height:420vh;padding-top:var(--bar);background:var(--bordo);color:var(--paper)}
 .stage{position:sticky;z-index:2;top:var(--bar);height:calc(100vh - var(--bar));height:calc(100svh - var(--bar))}
 .flat .stage{background:var(--bordo) url(/img/poster.webp) 70% 50%/cover no-repeat}

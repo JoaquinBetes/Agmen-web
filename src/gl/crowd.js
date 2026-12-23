@@ -1,17 +1,15 @@
 // Una sola multitud de puntos para toda la página. Cada figura es un orden posible;
 // entre un orden y el siguiente, la multitud vuelve a ser ruido.
 import * as THREE from 'three';
-import { L, T, R, YS, rng, gallery, sphere, band, swarm, doors, theatre, march, hum, face, word } from './forms.js';
+import { Q, rng, stair, sphere, band, swarm, doors, theatre, march, hum, face, word } from './forms.js';
 
-const HEX = (h) => new THREE.Color().setHex(h, THREE.LinearSRGBColorSpace);
-const NEAR = 0.06, FAR = 40, ZA = (FAR + NEAR) / (FAR - NEAR), ZB = (-2 * FAR * NEAR) / (FAR - NEAR), BAYS = 11;
-// tipo de cada figura en el shader: 0 galería, 1 cuerpo, 2 cinta, 3 columna, 4 pantalla, 5 plano
+// tipo de cada figura en el shader: 0 escalera, 1 cuerpo, 2 cinta, 3 columna, 4 pantalla, 5 plano
 const KIND = [0, 1, 2, 1, 1, 1, 3, 4, 1, 5];
 
 const place = /* glsl */ `
   attribute vec4 pA, pB, nA, nB, rnd;
-  uniform int kA, kB; uniform float uM, uT, uDpr, uWalk, uF, uN, uLit; uniform vec2 uRes, uVp;
-  uniform vec3 uDot; uniform vec4 cA, cB, uMask, uQuiet[4]; uniform mat3 rA, rB; uniform vec3 uBand[4];
+  uniform int kA, kB; uniform float uM, uT, uDpr, uWalk, uF, uN, uLit; uniform vec2 uRes, uVp, uTilt; uniform float uInk, uAmb;
+  uniform vec4 cA, cB, uMask, uQuiet[4]; uniform mat3 rA, rB; uniform vec3 uBand[4];
   varying vec3 vC; varying vec2 vR; varying float vS;
   struct Q { vec2 p; float z, t, s, k; };
   float h1(float n){ return fract(sin(n * 91.345) * 47453.5453); }
@@ -22,16 +20,15 @@ const place = /* glsl */ `
   }
   Q at(int kind, vec4 p, vec4 n, vec4 c, mat3 r){
     Q q; q.k = 0.; q.t = n.w; q.s = 1.; q.z = 0.;
-    if (kind == 0 && p.w < .5) { // los que ya van adelante: caminan hacia el final y ahí se juntan
-      float z = 3. + mod(p.z * 60. - uWalk * 1.5 + uT * .3, 60.); q.p = uVp + vec2(p.x, -p.y) * uF / z * (1. + z / 14.); q.z = -.2;
-      q.t = min(1., 3.6e-6 * uF * uF / uN) * smoothstep(4., 26., z) * smoothstep(63., 55., z); q.s = 1.4 * sqrt(uN);
-    } else if (kind == 0) {
-      float z = mod(p.z - uWalk * ${L.toFixed(3)}, p.w * ${L.toFixed(3)}), far = p.w * ${L.toFixed(3)};
-      q.p = uVp + vec2(p.x, -p.y) * uF / max(z, .02);
-      q.z = z < .12 ? 2. : ${ZA.toFixed(6)} + (${ZB.toFixed(6)}) / (z * .985);
+    if (kind == 0) { // la escalera baja sin fin: al avanzar, cada vuelta ocupa el lugar de la anterior
+      float z = p.w < .5 ? 0. : mod(p.z - uWalk, p.w), last = p.w - 1., a = 6.2831853 * (p.x + uWalk * .22), sc = pow(${Q.toFixed(3)}, z);
+      float r = uF * (p.w < .5 ? p.y : sc), kept = p.w > .5 && z > last ? (pow(${Q.toFixed(3)}, 2. * (z - last)) - ${Q.toFixed(3)} * ${Q.toFixed(3)}) / (1. - ${Q.toFixed(3)} * ${Q.toFixed(3)}) : 1.;
+      vec2 d = vec2(cos(a), sin(a)), sun = vec2(.62, -.78); q.p = uVp + d * r + uTilt * (1. - (p.w < .5 ? 1. : sc));
+      float side = dot(d, sun) * (p.y > .5 ? 1. : -1.), lum = mix(.2, 1., smoothstep(-.9, .55, side));
+      if (p.w > .5) lum *= smoothstep(1., .93, sc) * smoothstep(.035, .075, sc);
       vec2 m = max(max(uMask.xy - q.p, q.p - uMask.zw), 0.);
-      q.t = smoothstep(far, far - .3, z) * mix(uLit, 1., smoothstep(0., 150., length(m)));
-      q.s = .0044 * uF * pow(${L.toFixed(3)} / max(z, .5), .42);
+      q.t = lum * min(1., uInk * uF * uF / uN) * mix(uLit, 1., smoothstep(0., 26., length(m)));
+      if (h1(rnd.x + 5.) > kept) q.t = 0.; q.s = 1.72 * sqrt(uN) * clamp(sqrt(uF / 400.), .85, 1.5);
     } else if (kind == 1) {
       vec3 P = r * p.xyz, N = r * n.xyz; float g = dot(n.xyz, n.xyz), k = 1. / (1. - P.z * .15);
       q.p = c.xy + vec2(P.x, -P.y) * c.z * k; q.z = -P.z * .3;
@@ -68,9 +65,7 @@ const vert = place + /* glsl */ `
     t = mix(t, .2, fly);
     // el resto de la multitud: unos pocos que nunca encuentran lugar
     vec2 w = vec2(fract(rnd.x * 7.13 + uT * .0011 * (h1(rnd.x) - .3)), fract(rnd.z * 5.7 + rnd.x * 3. - uT * .0009)) * uRes;
-    p = mix(p, w, amb); z = mix(z, -.9, amb); t = mix(t, .5, amb);
-    // la multitud le abre lugar al que decide: nadie desaparece, se corren
-    vec2 dv = p - uDot.xy; float dl = max(length(dv), .01), room = uDot.z * (.84 + .75 * pow(h1(rnd.x + 9.), 2.)); p = uDot.xy + dv / dl * sqrt(dl * dl + room * room);
+    p = mix(p, w, amb); z = mix(z, -.9, amb); t = mix(t, uAmb, amb);
     // el ruido se aparta de las palabras
     for (int i = 0; i < 4; i++) { vec2 q = max(max(uQuiet[i].xy - p, p - uQuiet[i].zw), 0.); t *= 1. - amb * (1. - smoothstep(4., 44., length(q))); } k *= 1. - amb; s = mix(s, 1.35 / sqrt(uN), amb);
     float pale = 0.; for (int i = 0; i < 4; i++) if (p.y >= uBand[i].x && p.y < uBand[i].y) pale = uBand[i].z;
@@ -101,22 +96,6 @@ const depthVert = place + /* glsl */ `
   }
 `;
 
-/** Muros y piso de la galería, en color pleno: tapan lo que queda detrás. */
-function walls() {
-  const s = new THREE.Shape([[-14, -1], [14, -1], [14, 12], [-14, 12]].map(([x, y]) => new THREE.Vector2(x, y)));
-  const h = new THREE.Path(); h.moveTo(-R, -1); h.lineTo(R, -1); h.lineTo(R, YS); h.absarc(0, YS, R, 0, Math.PI, false); h.lineTo(-R, -1); s.holes.push(h);
-  const g = new THREE.ShapeGeometry(s, 24), P = [], I = [];
-  const add = (v, idx) => { const o = P.length / 5; P.push(...v); I.push(...idx.map((i) => i + o)); };
-  const pp = g.attributes.position.array, arc = [[-R, -1], ...Array.from({ length: 25 }, (_, i) => { const a = Math.PI * (1 - i / 24); return [Math.cos(a) * R, YS + Math.sin(a) * R]; }), [R, -1]];
-  add([-14, -1, T, BAYS - 1, 0, 14, -1, T, BAYS - 1, 0, 14, 12, T, BAYS - 1, 0, -14, 12, T, BAYS - 1, 0], [0, 1, 2, 0, 2, 3]); // el último vano nunca queda abierto
-  for (let b = BAYS - 1; b >= 0; b--) {
-    const v = []; for (let i = 0; i < pp.length; i += 3) v.push(pp[i], pp[i + 1], 0, b, 0); add(v, [...g.index.array]);
-    const q = [], ix = []; arc.forEach(([x, y], i) => { q.push(x * 1.004, y > 0 ? y + .003 : y, 0, b, 1, x * 1.004, y > 0 ? y + .003 : y, T, b, 1); if (i) { const k = i * 2; ix.push(k - 2, k - 1, k, k, k - 1, k + 1); } }); add(q, ix);
-    add([-14, -1, 0, b, 0, 14, -1, 0, b, 0, 14, -1, L, b, 0, -14, -1, L, b, 0], [0, 1, 2, 0, 2, 3]);
-  }
-  const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 5)); o.setIndex(I); return o;
-}
-
 export async function createCrowd(canvas, { N, reduced, name, font }) {
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: false, premultipliedAlpha: true, powerPreference: 'high-performance' });
   canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
@@ -127,30 +106,19 @@ export async function createCrowd(canvas, { N, reduced, name, font }) {
     kA: { value: 0 }, kB: { value: 0 }, uM: { value: 0 }, uT: { value: 0 }, uDpr: { value: 1 }, uWalk: { value: 0 }, uF: { value: 1 }, uN: { value: N / 1e5 }, uLit: { value: 0.12 },
     uRes: { value: new THREE.Vector2() }, uVp: { value: new THREE.Vector2() }, cA: { value: new THREE.Vector4() }, cB: { value: new THREE.Vector4() }, uMask: { value: new THREE.Vector4(-1e4, -1e4, -1e4, -1e4) },
     rA: { value: new THREE.Matrix3() }, rB: { value: new THREE.Matrix3() }, uBand: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) },
-    uQuiet: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(-1e4, -1e4, -1e4, -1e4)) }, uDot: { value: new THREE.Vector3(-1e4, -1e4, 0) }, uFlat: { value: 0 }, uC0: { value: HEX(0x560f1e) }, uC1: { value: HEX(0x6b1526) }, uC2: { value: HEX(0x84303f) },
+    uQuiet: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(-1e4, -1e4, -1e4, -1e4)) }, uTilt: { value: new THREE.Vector2() }, uInk: { value: 2.6e-5 }, uAmb: { value: 0.5 },
   };
   const geo = new THREE.BufferGeometry(); geo.setAttribute('rnd', new THREE.BufferAttribute(data, 4)); geo.setDrawRange(0, N);
   const forms = []; // cada figura se calcula una vez, en un hueco libre
   const wrap = (f) => ({ p: new THREE.BufferAttribute(f.p, 4), n: new THREE.BufferAttribute(f.n, 4, true), dot: f.dot });
-  const build = [() => gallery(N, rng(7)), () => sphere(N, rng(3)), () => band(N), () => swarm(N, rng(5)), () => doors(N, rng(11)), () => theatre(N, rng(13)), () => march(N, rng(17)), () => hum(N), () => face(N), () => word(N, name, font)];
+  const build = [() => stair(N, rng(7)), () => sphere(N, rng(3)), () => band(N), () => swarm(N, rng(5)), () => doors(N, rng(11)), () => theatre(N, rng(13)), () => march(N, rng(17)), () => hum(N), () => face(N), () => word(N, name, font)];
   const need = async (k) => { if (!forms[k]) forms[k] = wrap(await build[k]()); return forms[k]; };
   await need(7); await need(0);
   const pmat = new THREE.ShaderMaterial({ uniforms: U, vertexShader: vert, fragmentShader: frag, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
   const dmat = new THREE.ShaderMaterial({ uniforms: U, vertexShader: depthVert, fragmentShader: 'void main(){ vec2 c = gl_PointCoord - .5; if (dot(c, c) > .25) discard; gl_FragColor = vec4(0.); }', colorWrite: false });
-  const wmat = new THREE.ShaderMaterial({
-    uniforms: U, side: THREE.DoubleSide,
-    vertexShader: `uniform float uWalk, uF, uFlat; uniform vec2 uRes, uVp; uniform vec3 uC0, uC1, uC2; varying vec3 vC;
-      void main(){ vec4 p = vec4(position.xyz, 1.); float b = bay, w = floor(uWalk), z = p.z + (b - fract(uWalk)) * ${L.toFixed(3)};
-        vC = mix(mix(mix(uC1, uC0, part), uC2, smoothstep(3., 24., z)), uC1, uFlat); // un solo color: el canto va más hondo y la distancia lo aclara
-        gl_Position = vec4((2. * uVp.x / uRes.x - 1.) * z + 2. * p.x * uF / uRes.x, (1. - 2. * uVp.y / uRes.y) * z + 2. * p.y * uF / uRes.y, ${ZA.toFixed(6)} * z + (${ZB.toFixed(6)}), z); }`.replace('uniform float uWalk', 'attribute float bay, part; uniform float uWalk'),
-    fragmentShader: 'varying vec3 vC; void main(){ gl_FragColor = vec4(vC, 1.); }',
-  });
-  const wg = walls(), wp = wg.attributes.position.array, n5 = wp.length / 5, xyz = new Float32Array(n5 * 3), bay = new Float32Array(n5), part = new Float32Array(n5);
-  for (let i = 0; i < bay.length; i++) { xyz.set(wp.subarray(i * 5, i * 5 + 3), i * 3); bay[i] = wp[i * 5 + 3]; part[i] = wp[i * 5 + 4]; }
-  wg.setAttribute('position', new THREE.BufferAttribute(xyz, 3)); wg.setAttribute('bay', new THREE.BufferAttribute(bay, 1)); wg.setAttribute('part', new THREE.BufferAttribute(part, 1));
   const scene = new THREE.Scene(), cam = new THREE.Camera();
-  const wall = new THREE.Mesh(wg, wmat), depth = new THREE.Points(geo, dmat), dots = new THREE.Points(geo, pmat);
-  [wall, depth, dots].forEach((o, i) => { o.frustumCulled = false; o.renderOrder = i; scene.add(o); });
+  const depth = new THREE.Points(geo, dmat), dots = new THREE.Points(geo, pmat);
+  [depth, dots].forEach((o, i) => { o.frustumCulled = false; o.renderOrder = i; scene.add(o); });
 
   let W = 0, H = 0; const m4 = new THREE.Matrix4(), eul = new THREE.Euler();
   const pose = (k, t, mx, my) => { // cada cuerpo gira a su manera
@@ -176,17 +144,17 @@ export async function createCrowd(canvas, { N, reduced, name, font }) {
     },
     /** menos puntos si el equipo no llega: la forma se mantiene, el grano se abre */
     thin(k) { geo.setDrawRange(0, Math.floor(N * k)); U.uN.value = (N * k) / 1e5; },
-    render({ s, t, walk, flat, anchors, bands, mask, lit = 0.12, vp, f, mx, my, quiet = [], wake = 1, dot = [-1e4, -1e4, 0] }) {
-      U.uDot.value.set(...dot);
+    render({ s, t, walk, tilt = [0, 0], calm = 0.5, anchors, bands, mask, lit = 0.12, vp, f, mx, my, quiet = [], wake = 1 }) {
+      U.uTilt.value.set(...tilt); U.uAmb.value = calm;
       for (let i = 0; i < 4; i++) U.uQuiet.value[i].set(...(quiet[i] ?? [-1e4, -1e4, -1e4, -1e4]));
       let a = Math.min(Math.floor(s), 9), b = Math.min(a + 1, 9), m = s - a;
-      if (wake < 1) { a = 7; b = 0; m = wake; flat = Math.max(flat, 1 - wake); } U.uLit.value = lit;
+      if (wake < 1) { a = 7; b = 0; m = wake; } U.uLit.value = lit;
       if (!forms[a]) { a = forms[b] && m > 0.5 ? b : 7; } if (!forms[b]) b = a;
-      U.kA.value = KIND[a]; U.kB.value = KIND[b]; U.uM.value = a === b ? 0 : m; U.uT.value = t; U.uWalk.value = walk; U.uFlat.value = flat; U.uVp.value.set(...vp); U.uF.value = f; U.uMask.value.set(...mask);
+      U.kA.value = KIND[a]; U.kB.value = KIND[b]; U.uM.value = a === b ? 0 : m; U.uT.value = t; U.uWalk.value = walk; U.uVp.value.set(...vp); U.uF.value = f; U.uMask.value.set(...mask);
       U.cA.value.set(...anchors[a]); U.cB.value.set(...anchors[b]); U.rA.value.setFromMatrix4(pose(a, t, mx, my)); U.rB.value.setFromMatrix4(pose(b, t, mx, my));
       for (let i = 0; i < 4; i++) U.uBand.value[i].set(...(bands[i] ?? [-1, -1, 0]));
       geo.attributes.pA = forms[a].p; geo.attributes.nA = forms[a].n; geo.attributes.pB = forms[b].p; geo.attributes.nB = forms[b].n;
-      wall.visible = s < 0.02 && flat < 0.999; depth.visible = [a, b].some((k) => KIND[k] === 1 || KIND[k] === 2);
+      depth.visible = [a, b].some((k) => KIND[k] === 1 || KIND[k] === 2);
       renderer.clear(); renderer.render(scene, cam);
     },
   };
