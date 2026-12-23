@@ -2,20 +2,20 @@
 // siempre el mismo, lo que cambia es su lugar.
 // p = x, y, z y un dato propio · n = normal (cero: el tono ya viene resuelto) y tono/oclusión
 const R = 0.75, YS = 0.5; // el arco: luz y arranque
-const TAU = Math.PI * 2;
-const G1 = 0.8191725133961645, G2 = 0.6710436067037893, G3 = 0.5497004779019703; // sucesión R3: pareja sin ser regular
-const fr = (x) => x - Math.floor(x);
+export const TAU = Math.PI * 2;
+export const G1 = 0.8191725133961645, G2 = 0.6710436067037893, G3 = 0.5497004779019703; // sucesión R3: pareja sin ser regular
+export const fr = (x) => x - Math.floor(x);
 const cl = (x, a = 0, b = 1) => (x < a ? a : x > b ? b : x);
-const st = (a, b, x) => { const t = cl((x - a) / (b - a)); return t * t * (3 - 2 * t); };
-const hash = (x, y) => fr(Math.sin(x * 127.1 + y * 311.7) * 43758.5453);
+export const st = (a, b, x) => { const t = cl((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+export const hash = (x, y) => fr(Math.sin(x * 127.1 + y * 311.7) * 43758.5453);
 const noise = (x, y) => {
   const i = Math.floor(x), j = Math.floor(y); let u = x - i, v = y - j; u *= u * (3 - 2 * u); v *= v * (3 - 2 * v);
   const a = hash(i, j), b = hash(i + 1, j), c = hash(i, j + 1), d = hash(i + 1, j + 1);
   return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
 };
 export function rng(s) { return () => { s |= 0; s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
-const make = (N) => ({ p: new Float32Array(N * 4), n: new Int8Array(N * 4) });
-const put = (f, i, x, y, z, w, nx, ny, nz, t) => {
+export const make = (N) => ({ p: new Float32Array(N * 4), n: new Int8Array(N * 4) });
+export const put = (f, i, x, y, z, w, nx, ny, nz, t) => {
   const k = i * 4; f.p[k] = x; f.p[k + 1] = y; f.p[k + 2] = z; f.p[k + 3] = w;
   f.n[k] = nx * 127; f.n[k + 1] = ny * 127; f.n[k + 2] = nz * 127; f.n[k + 3] = cl(t) * 127;
 };

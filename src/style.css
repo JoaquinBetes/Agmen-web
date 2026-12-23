@@ -86,7 +86,7 @@ html:not(.on-gl) .node{background:var(--red);border-radius:50%}
 }
 
 /* portada */
-.hero{height:420vh;padding-top:var(--bar);background:var(--bordo);color:var(--paper)}
+.hero{height:480vh;padding-top:var(--bar);background:var(--bordo);color:var(--paper)}
 .stage{position:sticky;z-index:2;top:var(--bar);height:calc(100vh - var(--bar));height:calc(100svh - var(--bar))}
 .flat .stage{background:var(--bordo) url(/img/poster.webp) 70% 50%/cover no-repeat}
 .hero-top{position:absolute;left:var(--side);top:50%;width:min(45vw,640px);transform:translateY(-52%)}
@@ -104,13 +104,15 @@ h1 .ln>span{display:block}
 @keyframes rise{from{transform:translateY(112%)}}
 @keyframes up{from{opacity:0;transform:translateY(10px)}}
 @media (max-width:640px),(max-aspect-ratio:4/5){
-  .hero{height:380vh}
+  .hero{height:440vh}
   .hero-top,.hero-in{left:var(--pad);right:var(--pad);top:clamp(20px,4svh,44px);width:auto;transform:none}
   h1{font-size:clamp(2.7rem,min(13.4vw,8.4svh),6rem)}
   .hero-top p{max-width:46ch;margin:14px 0 18px;font-size:clamp(1.05rem,2.3svh,1.25rem);line-height:1.4}
   .hero-in p{margin-top:16px;max-width:46ch}
 }
 @media (max-width:480px){.bar .btn .l{display:none}.bar .btn .s{display:inline}.hero-top .cta{gap:8px}.hero-top .cta .btn{padding:0 18px 1px;font-size:17px}}
+
+[data-portada=torre] .hero{height:620vh}
 
 /* diccionario */
 .services{background:var(--bordo);color:var(--paper);display:grid;grid-template-columns:minmax(0,1.06fr) minmax(0,1fr)}
@@ -121,10 +123,14 @@ h1 .ln>span{display:block}
 .plate span{position:absolute;inset:0 24px auto;opacity:0;transition:opacity 320ms ease}
 .plate span[data-on]{opacity:1}
 .dict{padding-right:var(--side)}
-.intro{padding:24vh 0 6vh}
+/* entre un texto y el siguiente queda la pantalla libre: ahí se transforma la figura */
+.intro{padding:46vh 0 30vh}
 .intro h2{max-width:10ch}
 .intro p{margin-top:22px;font-size:1.24rem}
-.dict article{min-height:116vh;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding:60px 0}
+.dict article{min-height:200vh;padding-top:58vh;scroll-margin-top:-46vh}
+.dict article:nth-of-type(1){min-height:142vh;padding-top:0;scroll-margin-top:12vh}
+.dict article:nth-of-type(5){min-height:235vh;padding-bottom:40vh}
+.hoja{position:sticky;top:max(calc(var(--bar) + 16px),25vh);display:flex;flex-direction:column;align-items:flex-start}
 .dict h3{font-size:clamp(3.1rem,6.4vw,6rem);line-height:1;letter-spacing:-.024em;white-space:nowrap}
 .def{font:400 clamp(1.25rem,1.75vw,1.6rem)/1.4 var(--serif);max-width:26em;margin-top:20px}
 .def i{margin-right:.2em;opacity:.86}
@@ -138,8 +144,9 @@ h1 .ln>span{display:block}
   .services .rail{display:none}
   .dict{padding:0}
   .intro{padding:16vh 0 8vh}
-  .dict article{min-height:0;padding:0 0 26vh;display:block}
-  .dict article:last-child{padding-bottom:12vh}
+  .dict article,.dict article:nth-of-type(n){min-height:0;padding:0 0 62vh;scroll-margin-top:0}
+  .dict article:nth-of-type(5){padding-bottom:34vh}
+  .hoja{position:static;display:block}
   .spot.m{display:block;height:min(96vw,52svh);margin-bottom:22px}
   .dict h3{font-size:clamp(2.9rem,14.4vw,5.4rem)}
 }
@@ -281,5 +288,8 @@ form .btn{margin-top:22px}
 /* sin WebGL: láminas fijas */
 .flat .rail,.flat .spot,.flat .march{display:none!important}
 .flat .services{display:block;padding:0 var(--side)}
+.flat .intro{padding:16vh 0 4vh}
+.flat .dict article,.flat .dict article:nth-of-type(n){min-height:0;padding:0 0 88px;scroll-margin-top:0}
+.flat .hoja{position:static}
 .flat .notes,.flat .contact{padding-left:var(--side)}
 @media (max-width:900px){.flat .notes{padding-bottom:88px}.flat .contact{padding-top:88px}}

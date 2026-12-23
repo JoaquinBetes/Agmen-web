@@ -16,8 +16,13 @@ const arts = $$('.dict article'), plates = $$('.plate span'), demo = $('.demo'),
 const shared = $('#spot'), rostro = $('#spot-rostro'), word = $('#word'), marchEl = $('#march');
 const narrow = matchMedia('(max-width: 900px)'), upright = matchMedia('(max-width: 640px), (max-aspect-ratio: 4/5)');
 const triggers = () => [narrow.matches ? arts[0] : $('.intro'), ...arts.slice(1), marchEl, $('.process'), notes, $('.end')];
+// cuánto scroll dura cada transformación: empieza cuando el disparador está a [0] altos de pantalla del borde de arriba y termina en [1]
+const WIDE = [[1, -0.2], [0.95, -0.28], [0.95, -0.28], [0.95, -0.28], [0.95, -0.28], [1.25, 0.2], [1.2, 0.05], [1.1, -0.1], [1.15, 0.4]];
+const TALL = [[1.15, 0.16], [1.2, 0.16], [1.2, 0.16], [1.2, 0.16], [1.2, 0.16], [1.2, 0.2], [1.2, 0.1], [1.1, 0], [1.1, 0.45]];
+let span = WIDE;
+const cover = new URLSearchParams(location.search).get('portada'); if (cover) root.dataset.portada = cover; // portadas en prueba
 let crowd = null, trig = triggers(), BAR = 64, W = 0, H = 0;
-const PACE = 3.2; // más bajo, más lento
+const PACE = 2.5; // más bajo, más lento
 let s = 0, pull = 0, walk = 0, time = 0, wake = 0, last = 0, mx = 0, my = 0, px = 0, py = 0;
 let girth = 16, lift = 9, sway = 0, swayV = 0, lastY = scrollY, dot = null, off = [0, 0], where = '', picked = null, hidden = false, still = '';
 const rect = (e) => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.top - BAR, w: r.width, h: r.height, b: r.bottom - BAR }; };
@@ -32,7 +37,7 @@ function texts(p) { // el texto de entrada se va, el segundo llega; en el medio 
 }
 function target() {
   let v = 0; const h = innerHeight;
-  trig.forEach((e, i) => { const y = e.getBoundingClientRect().top, a = 1, b = i === 8 ? 0.6 : i === 7 ? 0.4 : 0.28; v += smooth(clamp((a * h - y) / ((a - b) * h))); });
+  trig.forEach((e, i) => { const r = e.getBoundingClientRect(), [a, b] = span[i]; v += smooth(clamp((a * h - r.top) / ((a - (i === 8 ? Math.max(b, 1.04 - r.height / h) : b)) * h))); });
   return v;
 }
 function frame(now) {
@@ -51,22 +56,23 @@ function frame(now) {
   if (!reduced) { time += dt; mx = lerp(mx, px, 1 - Math.exp(-dt * 3)); my = lerp(my, py, 1 - Math.exp(-dt * 3)); wake = Math.min(1, wake + dt / 2.1); } else wake = 1;
   // la escalera baja sola, y más rápido con el scroll; nunca llega
   const way = reduced ? 0.2 : 0.2 + time * 0.03 + smooth(p) * 3.4; walk = reduced ? way : walk ? lerp(walk, way, 1 - Math.exp(-dt * 3.4)) : way;
-  const up = upright.matches, pan = smooth(ramp(0.2, 0.55, p)), dive = reduced ? 0 : Math.sin(Math.PI * ramp(0.1, 0.54, p)) ** 2; // entre un texto y el otro, se pasa por adentro
+  const up = upright.matches, tw = crowd.tower, pan = smooth(tw ? ramp(0.3, 0.58, p) : ramp(0.2, 0.55, p)), dive = reduced ? 0 : Math.sin(Math.PI * (tw ? ramp(0.28, 0.6, p) : ramp(0.1, 0.54, p))) ** 2; // entre un texto y el otro, se pasa por adentro
   const base = up ? Math.min(W * 0.45, H * 0.225) : Math.min(H * 0.45, W * 0.248), f = lerp(base, Math.max(base * 1.3, H * 0.86), dive);
   const vp = up ? [W * 0.5, H * lerp(0.762, 0.72, pan)] : [W * lerp(0.728, 0.272, pan), H * 0.5];
+  const over = reduced ? (p < 0.35 ? 0 : 1) : smooth(ramp(0.05, 0.3, p)), pre = reduced ? over : smooth(ramp(0.2, 0.42, p)); // la torre: primero se sube por encima, después se mira adentro
   const tilt = [f * (0.09 + mx * 0.16 + (reduced ? 0 : Math.sin(time * 0.31) * 0.035)), f * (-0.07 + my * 0.16 + (reduced ? 0 : Math.cos(time * 0.24) * 0.035))];
   const box = rect(out > ina ? top : inn), o = Math.max(out, ina);
   const mask = [box.x, box.y, box.x + box.w * (up ? 1 : 0.92), box.y + box.h];
   const place = (e, k = 0.42) => { const r = rect(e); return [r.x + r.w / 2, r.y + r.h / 2, Math.min(r.w * k, r.h * k), r.h / 2]; };
   const art = (i) => { const q = place(narrow.matches ? $('.spot', arts[i]) : shared, narrow.matches ? 0.45 : 0.41); if (!narrow.matches) q[1] = Math.min(q[1], q[3]); return q; }; // la lámina espera en su lugar
   const m = rect(marchEl), w = rect(word), bust = place(narrow.matches ? $('.spot', contact) : rostro, narrow.matches ? 0.47 : 0.44);
-  const anchors = [[0, 0, 1, 1], art(0), art(1), art(2), art(3), art(4), [m.x + m.w / 2, m.y + m.h * 0.52, m.w / 2, m.h / 2], [0, 0, 1, 1], bust, [w.x + w.w / 2, w.y + w.h / 2, w.w / 2, w.h / 2]];
+  const anchors = [[vp[0], vp[1], f, f], art(0), art(1), art(2), art(3), art(4), [m.x + m.w / 2, m.y + m.h * 0.52, m.w / 2, m.h / 2], [0, 0, 1, 1], bust, [w.x + w.w / 2, w.y + w.h / 2, w.w / 2, w.h / 2], [vp[0], vp[1] + base * 0.02 * (1 - over), base * lerp(0.94, 1.12, over), base]];
   const d = rect(demo), n = rect(notes);
 
   // el punto rojo sale primero; la multitud lo sigue
   const k = Math.min(9, Math.floor(goal + 0.86)); let id = String(k), at;
   const node = (e) => { const r = rect(e); return [r.x + r.w / 2, r.y + r.h / 2]; };
-  if (k === 0) at = [vp[0] + tilt[0] * 0.7, vp[1] + tilt[1] * 0.7];
+  if (k === 0) { at = crowd.steps ? crowd.focus(0, anchors[0], time, mx, my) : [vp[0] + tilt[0] * 0.7, vp[1] + tilt[1] * 0.7]; if (tw && pre < 1) { const q = crowd.focus(10, anchors[10], time, mx, my); at = [lerp(q[0], at[0], pre), lerp(q[1], at[1], pre)]; } }
   else if (k === 6 && fork.classList.contains('on') && rect(fork).y < H * 0.86) { const e = picked ?? $('.ask .node'); id = picked ? `6${picked.dataset.k}` : '6n'; at = node(e); }
   else if (k === 7) at = node($('#fin-etapas'));
   else if (k === 8) { const low = contact.getBoundingClientRect().top < innerHeight * 0.55; id = low ? '8v' : '8'; at = node(low ? $('#punto-vos') : $('#punto-notas')); }
@@ -75,7 +81,7 @@ function frame(now) {
   if (!dot) { dot = at; where = id; }
   if (id !== where) { off = [dot[0] - at[0], dot[1] - at[1]]; where = id; }
   const e = reduced ? 0 : Math.exp(-dt * 3.6); off = [off[0] * e, off[1] * e]; dot = [at[0] + off[0], at[1] + off[1]];
-  crowd.render({ s, t: time, walk, tilt, calm: lerp(0.2, 0.42, clamp(s)), anchors, bands: [[d.y, d.b, 1], [n.y, n.b, 1]], mask, lit: 1 - o, vp, f, mx, my, wake: smooth(wake), quiet: box.b > 0 && o > 0.3 ? [mask] : reading() });
+  crowd.render({ s, t: time, walk, tilt, over, pre, calm: lerp(0.2, 0.42, clamp(s)), anchors, bands: [[d.y, d.b, 1], [n.y, n.b, 1]], mask, lit: 1 - o, vp, f, mx, my, wake: smooth(wake), quiet: box.b > 0 && o > 0.3 ? [mask] : reading() });
   // flota siempre: sube y baja, se queda atrás cuando se mueve la página y vuelve pasándose un poco
   const word9 = k === 9, small = id === '8v' || word9 || k === 6, amp = small ? 2.6 : k === 0 ? 11 : 9, full = word9 ? clamp(w.w * 0.026, 12, 34) : k === 0 ? 24 : 16;
   girth = reduced ? full : lerp(girth, full, 1 - Math.exp(-dt * 4));
@@ -107,7 +113,7 @@ function pace(dt) {
 }
 let cap = 2;
 function size(max = cap) {
-  cap = max; BAR = $('.bar').offsetHeight; W = canvas.clientWidth; H = canvas.clientHeight; trig = triggers();
+  cap = max; BAR = $('.bar').offsetHeight; W = canvas.clientWidth; H = canvas.clientHeight; trig = triggers(); span = narrow.matches ? TALL : WIDE;
   crowd?.resize(W, H, Math.min(devicePixelRatio || 1, cap));
 }
 async function boot() {
@@ -116,7 +122,7 @@ async function boot() {
     await Promise.all(['40px "Libre Caslon Display"'].map((x) => document.fonts.load(x))).catch(() => {});
     const { createCrowd } = await import('./gl/crowd.js');
     const N = matchMedia('(max-width: 900px), (pointer: coarse)').matches ? 150000 : 360000;
-    crowd = await createCrowd(canvas, { N, reduced, name: import.meta.env.VITE_MARCA, font: '"Libre Caslon Display"' });
+    crowd = await createCrowd(canvas, { N, reduced, name: import.meta.env.VITE_MARCA, font: '"Libre Caslon Display"', cover });
     size(); s = target(); pull = 0; $('[data-n]').textContent = N.toLocaleString('es-AR');
     root.classList.add('on-gl');
     const idle = window.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 900 }) : (f) => setTimeout(f, 60);
