@@ -86,7 +86,7 @@ html:not(.on-gl) .node{background:var(--red);border-radius:50%}
 }
 
 /* portada */
-.hero{height:480vh;padding-top:var(--bar);background:var(--bordo);color:var(--paper)}
+.hero{height:640vh;padding-top:var(--bar);background:var(--bordo);color:var(--paper)}
 .stage{position:sticky;z-index:2;top:var(--bar);height:calc(100vh - var(--bar));height:calc(100svh - var(--bar))}
 .flat .stage{background:var(--bordo) url(/img/poster.webp) 70% 50%/cover no-repeat}
 .hero-top{position:absolute;left:var(--side);top:50%;width:min(45vw,640px);transform:translateY(-52%)}
@@ -104,15 +104,13 @@ h1 .ln>span{display:block}
 @keyframes rise{from{transform:translateY(112%)}}
 @keyframes up{from{opacity:0;transform:translateY(10px)}}
 @media (max-width:640px),(max-aspect-ratio:4/5){
-  .hero{height:440vh}
+  .hero{height:580vh}
   .hero-top,.hero-in{left:var(--pad);right:var(--pad);top:clamp(20px,4svh,44px);width:auto;transform:none}
   h1{font-size:clamp(2.7rem,min(13.4vw,8.4svh),6rem)}
   .hero-top p{max-width:46ch;margin:14px 0 18px;font-size:clamp(1.05rem,2.3svh,1.25rem);line-height:1.4}
   .hero-in p{margin-top:16px;max-width:46ch}
 }
 @media (max-width:480px){.bar .btn .l{display:none}.bar .btn .s{display:inline}.hero-top .cta{gap:8px}.hero-top .cta .btn{padding:0 18px 1px;font-size:17px}}
-
-[data-portada=torre] .hero{height:620vh}
 
 /* diccionario */
 .services{background:var(--bordo);color:var(--paper);display:grid;grid-template-columns:minmax(0,1.06fr) minmax(0,1fr)}

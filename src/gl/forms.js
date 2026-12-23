@@ -96,6 +96,36 @@ export function stair(N, rnd) {
   return f;
 }
 
+/** La torre que tiene adentro la escalera. Unidad: el radio de la boca, que está en y = 0. T son vueltas de rampa hacia abajo;
+ *  de -1 a 0 es la corona, que todavía no está terminada. */
+export const TOWER = { g: 1.25, h: 0.6, turns: 5.4, arches: 20, out: 1.09, lip: 1.045 };
+export const towerR = (T) => (T < 0 ? TOWER.lip : TOWER.out * TOWER.g ** T);
+export const towerY = (T) => (-TOWER.h * (TOWER.g ** T - 1)) / (TOWER.g - 1);
+export const crown = (T) => { // hasta dónde llega la corona
+  if (T >= -0.6) return towerY(T); const k = Math.floor(fr(T) * TOWER.arches * 2);
+  return T < -0.86 ? towerY(T + 1) + 0.03 : towerY(T + 1) + (towerY(T) - towerY(T + 1)) * cl((T + 0.9) / 0.3 + (hash(k, 4) - 0.5) * 0.5, 0.04, 1);
+};
+export function tower(N, rnd) {
+  const f = make(N), { g, turns, arches } = TOWER, base = towerY(turns), a0 = g ** -2, a1 = g ** (2 * turns); let c = 11;
+  for (let i = 0; i < N; i++) {
+    const w = rnd(); let x, y, z, nx, ny, nz, t, tries = 0;
+    do {
+      c++; const T = Math.log(a0 + fr(c * G1) * (a1 - a0)) / (2 * Math.log(g)), v = fr(c * G2), u = fr(T), a = u * TAU, ca = Math.cos(a), sa = Math.sin(a);
+      if (w < 0.56 || T < 0) { // muro, de una rampa a la de abajo
+        const low = Math.max(base, towerY(T + 1)), top = towerY(T), r = towerR(T); y = low + v * (top - low); x = ca * r; z = sa * r; nx = ca; ny = 0.05; nz = sa;
+        const m = Math.abs(fr(u * arches) - 0.5) * 2, h = v, jamb = fr(u * arches) > 0.5; t = 0.86;
+        if (h > 0.1 && h < 0.72 && m < 0.6 && (h < 0.46 || Math.hypot(m / 0.6, (h - 0.46) / 0.26) < 1)) t = m > 0.46 && jamb ? 0.34 : 0;
+        else if (h > 0.86) t = h > 0.93 ? 1 : 0.25; else if (h > 0.76 && h < 0.8) t = 0.2; else if (m > 0.86) t = 1; else if (Math.abs(fr(h * 9) - 0.5) > 0.44) t = 0.35;
+        if (T < 0) { const e = crown(T); if (y > e) t = 0; else if (y > e - 0.035) t = 1; if (w > 0.74) { x *= 0.957; z *= 0.957; nx = -ca; nz = -sa; ny = 0; } } // la corona se ve también por dentro
+      } else { // la rampa
+        const r0 = T < 1 ? TOWER.lip : towerR(T - 1), r = towerR(T) + (r0 - towerR(T)) * v; y = towerY(T); x = ca * r; z = sa * r; nx = 0; ny = 1; nz = 0; t = v < 0.09 ? 1 : v < 0.15 ? 0.06 : Math.abs(fr(u * arches * 2) - 0.5) > 0.47 ? 0.15 : 0.85 * (1 - 0.72 * st(0.4, 1, v)); // losas, y sombra al pie del muro
+      }
+    } while (t <= 0.001 && ++tries < 12);
+    put(f, i, x, y, z, 0, nx, ny, nz, t);
+  }
+  return f;
+}
+
 /** 1 · Agente: una esfera sola. */
 export function sphere(N, rnd) {
   const f = make(N), j = 3.2 / Math.sqrt(N);
